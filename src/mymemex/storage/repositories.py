@@ -8,6 +8,7 @@ import structlog
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .fts_query import ParsedQuery, make_snippet, parse_query
 from .models import (
     Backup,
     Chunk,
@@ -26,6 +27,41 @@ from .models import (
 )
 
 log = structlog.get_logger()
+
+
+def _hits_cte(parsed: ParsedQuery) -> tuple[str, dict] | None:
+    """SQL ``WITH`` clause defining ``best(id, score)``: matching chunk ids.
+
+    Lower score is better. bm25 ranks are negative, so offsetting each source
+    keeps the tiers apart: whole-word chunk hits, then metadata hits (mapped to
+    the document's first chunk), then substring-only chunk hits.
+    """
+    word_q = parsed.word_query()
+    if word_q is None:
+        return None
+    substring_q = parsed.substring_query()
+
+    parts = ["SELECT rowid AS id, rank AS score FROM chunks_fts WHERE chunks_fts MATCH :wq"]
+    params = {"wq": word_q}
+    if substring_q is not None:
+        params["sq"] = substring_q
+        parts.append("""
+            SELECT c.id, 500 + m.rank FROM documents_fts m
+            JOIN chunks c ON c.document_id = m.rowid
+            WHERE documents_fts MATCH :sq
+              AND c.chunk_index = (
+                  SELECT MIN(chunk_index) FROM chunks WHERE document_id = m.rowid
+              )""")
+        parts.append(
+            "SELECT rowid, 1000 + rank FROM chunks_fts_tri WHERE chunks_fts_tri MATCH :sq"
+        )
+
+    union = "\n UNION ALL ".join(parts)
+    sql = f"""
+        WITH hits(id, score) AS ({union}),
+        best AS (SELECT id, MIN(score) AS score FROM hits GROUP BY id)
+    """
+    return sql, params
 
 
 class DocumentRepository:
@@ -163,12 +199,7 @@ class DocumentRepository:
             query = query.join(DocumentTag).join(Tag).where(Tag.name == tag)
             count_query = count_query.join(DocumentTag).join(Tag).where(Tag.name == tag)
         if q:
-            # FTS5 search to find matching document IDs
-            fts_query = text(
-                "SELECT DISTINCT document_id FROM chunks_fts WHERE chunks_fts MATCH :q"
-            )
-            fts_result = await self.session.execute(fts_query, {"q": q})
-            doc_ids = [row[0] for row in fts_result.fetchall()]
+            doc_ids = await self._matching_document_ids(q)
             if doc_ids:
                 query = query.where(Document.id.in_(doc_ids))
                 count_query = count_query.where(Document.id.in_(doc_ids))
@@ -194,6 +225,21 @@ class DocumentRepository:
         documents = list(result.scalars().all())
 
         return documents, total
+
+    async def _matching_document_ids(self, q: str) -> list[int]:
+        """IDs of documents whose text or metadata matches the search input."""
+        hits = _hits_cte(parse_query(q))
+        if hits is None:
+            return []
+        hits_sql, params = hits
+        result = await self.session.execute(
+            text(
+                f"{hits_sql} SELECT DISTINCT c.document_id"
+                " FROM best JOIN chunks c ON c.id = best.id"
+            ),
+            params,
+        )
+        return [row[0] for row in result.fetchall()]
 
     async def get_stats(self) -> dict:
         """Get document statistics."""
@@ -291,29 +337,34 @@ class ChunkRepository:
         per_page: int = 50,
         sort: str = "date",
     ) -> tuple[list[dict], int]:
-        """Full-text search using FTS5.
+        """Full-text search over chunk text and document metadata.
 
-        sort: "date" (newest document first, default) or "relevance" (FTS5 rank).
+        Whole-word matches rank first, then documents whose metadata (title,
+        filename, tags, extracted fields) matches, then substring matches
+        inside words (e.g. "zeugnis" in "Jahreszeugnis").
+
+        sort: "date" (newest document first, default) or "relevance".
         """
-        # Count total matches
-        count_result = await self.session.execute(
-            text("SELECT COUNT(*) FROM chunks_fts WHERE chunks_fts MATCH :q"),
-            {"q": query},
-        )
-        total = count_result.scalar() or 0
+        parsed = parse_query(query)
+        hits = _hits_cte(parsed)
+        if hits is None:
+            return [], 0
+        hits_sql, params = hits
 
-        offset = (page - 1) * per_page
+        total = (
+            await self.session.execute(text(f"{hits_sql} SELECT COUNT(*) FROM best"), params)
+        ).scalar() or 0
 
         # Ordering is applied in SQL so that pagination windows over the whole
         # result set, not just the current page.
         if sort == "relevance":
-            order_by = "rank"
+            order_by = "best.score"
         else:
-            order_by = f"{self._DOC_DATE_SQL} DESC, rank"
+            order_by = f"{self._DOC_DATE_SQL} DESC, best.score"
 
-        # Search with ranking
         result = await self.session.execute(
             text(f"""
+                {hits_sql}
                 SELECT
                     c.id,
                     c.document_id,
@@ -321,21 +372,18 @@ class ChunkRepository:
                     c.page_number,
                     c.text,
                     c.char_count,
-                    snippet(chunks_fts, 0, '<mark>', '</mark>', '...', 32) as snippet,
-                    rank
-                FROM chunks_fts
-                JOIN chunks c ON c.id = chunks_fts.rowid
+                    best.score
+                FROM best
+                JOIN chunks c ON c.id = best.id
                 JOIN documents d ON d.id = c.document_id
-                WHERE chunks_fts MATCH :q
                 ORDER BY {order_by}
                 LIMIT :limit OFFSET :offset
             """),
-            {"q": query, "limit": per_page, "offset": offset},
+            {**params, "limit": per_page, "offset": (page - 1) * per_page},
         )
 
-        rows = result.fetchall()
         results = []
-        for row in rows:
+        for row in result.fetchall():
             results.append({
                 "chunk_id": row[0],
                 "document_id": row[1],
@@ -343,8 +391,8 @@ class ChunkRepository:
                 "page_number": row[3],
                 "text": row[4],
                 "char_count": row[5],
-                "snippet": row[6],
-                "rank": row[7],
+                "snippet": make_snippet(row[4], parsed),
+                "rank": row[6],
             })
 
         return results, total

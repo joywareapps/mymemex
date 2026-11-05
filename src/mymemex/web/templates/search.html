@@ -40,6 +40,7 @@
                 <div class="flex-1 min-w-0">
                     <h3 class="text-sm font-medium text-gray-900 dark:text-white">{{ r.title or r.get("original_filename", "Untitled") }}</h3>
                     {% if r.get("snippet") %}
+                    {# snippet is HTML-escaped by make_snippet(); only <mark> tags are markup #}
                     <p class="mt-1 text-sm text-gray-600 dark:text-gray-300 line-clamp-2">{{ r.snippet|safe }}</p>
                     {% elif r.get("text") %}
                     <p class="mt-1 text-sm text-gray-600 dark:text-gray-300 line-clamp-2">{{ r.text[:200] }}</p>
@@ -76,12 +77,12 @@
     {% if mode == "keyword" and total_pages > 1 %}
     <div class="flex justify-center mt-6 space-x-2">
         {% if page > 1 %}
-        <a href="?q={{ query }}&mode={{ mode }}&sort={{ sort }}&page={{ page - 1 }}&per_page={{ per_page }}"
+        <a href="?q={{ query|urlencode }}&mode={{ mode|urlencode }}&sort={{ sort }}&page={{ page - 1 }}&per_page={{ per_page }}"
            class="px-3 py-1 text-sm border dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 transition-colors duration-200">Previous</a>
         {% endif %}
         <span class="px-3 py-1 text-sm text-gray-600 dark:text-gray-400">Page {{ page }} of {{ total_pages }}</span>
         {% if page < total_pages %}
-        <a href="?q={{ query }}&mode={{ mode }}&sort={{ sort }}&page={{ page + 1 }}&per_page={{ per_page }}"
+        <a href="?q={{ query|urlencode }}&mode={{ mode|urlencode }}&sort={{ sort }}&page={{ page + 1 }}&per_page={{ per_page }}"
            class="px-3 py-1 text-sm border dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 transition-colors duration-200">Next</a>
         {% endif %}
     </div>
@@ -91,7 +92,7 @@
     <!-- No Results -->
     <div class="text-center py-12">
         <p class="text-gray-500 dark:text-gray-400">No results found for "{{ query }}"</p>
-        <p class="text-sm text-gray-400 dark:text-gray-500 mt-1">Try different keywords or search mode.</p>
+        <p class="text-sm text-gray-400 dark:text-gray-500 mt-1">Try different keywords or search mode. Use <code>"quotes"</code> for exact phrases, <code>OR</code> for alternatives and <code>-word</code> to exclude.</p>
     </div>
     {% endif %}
 

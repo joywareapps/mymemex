@@ -30,6 +30,9 @@ dependencies = [
     "pillow>=11.0",
     "ftfy>=6.3",
 
+    # Search: German/English query stemming
+    "snowballstemmer>=2.2",
+
     # HTTP client (for future LLM calls)
     "httpx>=0.28",
 

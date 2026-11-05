@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import html
 import json
 
 from mcp.server.mcpserver import Context, MCPServer
@@ -529,6 +530,11 @@ def _result_date(r: dict) -> str:
     return f"{value[:10]}{suffix}"
 
 
+def _plain_snippet(snippet: str) -> str:
+    """Search snippets are HTML with <mark> highlights; render as Markdown bold."""
+    return html.unescape(snippet.replace("<mark>", "**").replace("</mark>", "**"))
+
+
 def _format_keyword_results(results: list[dict], total: int, query: str, mode: str) -> str:
     lines = [f"Found {total} results for '{query}' ({mode} search):\n"]
     for r in results:
@@ -537,7 +543,7 @@ def _format_keyword_results(results: list[dict], total: int, query: str, mode: s
             lines.append(f"  Date: {_result_date(r)}")
         if r.get("page_number"):
             lines.append(f"  Page: {r['page_number']}")
-        lines.append(f"  Snippet: {r['snippet'][:200]}")
+        lines.append(f"  Snippet: {_plain_snippet(r['snippet'])[:200]}")
         if r.get("tags"):
             lines.append(f"  Tags: {', '.join(r['tags'])}")
         lines.append("")
