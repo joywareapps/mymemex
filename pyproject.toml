@@ -18,7 +18,7 @@ dependencies = [
     "structlog>=25.1",
 
     # Database
-    "sqlalchemy>=2.0",
+    "sqlalchemy[asyncio]>=2.0",
     "alembic>=1.14",
     "aiosqlite>=0.20",
 
