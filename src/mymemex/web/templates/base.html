@@ -94,7 +94,7 @@
 </main>
 {% else %}
 {% set admin_links = ([] if demo_mode else [('/ui/admin/settings','Settings'),('/ui/admin/watch-folders','Watch folders'),('/ui/admin/routing','Routing rules'),('/ui/admin/backup','Backup'),('/ui/admin/mcp','MCP'),('/ui/admin/users','Users')]) + [('/ui/admin/queue','Queue'),('/ui/admin/logs','Logs')] %}
-{% set main_links = [('/ui/search','Search','ui-search'),('/ui/','Documents','ui-docs'),('/ui/tags','Tags','ui-tag')] + ([] if demo_mode else [('/ui/upload','Upload','ui-upload')]) %}
+{% set main_links = [('/ui/search','Search','ui-search'),('/ui/tags','Tags','ui-tag')] + ([] if demo_mode else [('/ui/upload','Upload','ui-upload')]) %}
 <div class="shell">
     <nav class="rail" aria-label="Main" @keydown.escape.window="mobileOpen = false">
         <div class="rail-top">
@@ -111,7 +111,7 @@
         <div id="rail-body" class="rail-body" :class="mobileOpen && 'open'">
             <div class="rail-nav">
                 {% for href, label, icon in main_links %}
-                {% set on = (path == href) or (href == '/ui/' and path.startswith('/ui/document')) %}
+                {% set on = (path == href) or (href == '/ui/search' and path.startswith('/ui/document')) %}
                 <a href="{{ href }}" {% if on %}aria-current="page"{% endif %}><svg aria-hidden="true"><use href="#{{ icon }}"/></svg>{{ label }}</a>
                 {% endfor %}
                 <div class="sep">Admin{% if demo_mode %} · read-only{% endif %}</div>

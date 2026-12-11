@@ -44,7 +44,7 @@ related_targets: ["src/mymemex/web/templates","website/src/pages/index.astro"]
 **STORY:** The visitor sees their archive as recognisable kinds of paperwork, types what they remember, and reads the answer in the result row itself: sender, document date, amount, due date. They open the document only to verify. Each row carries the same fixed details: pictogram, title, sender, document date, and one line of extracted facts (raise from pop-culture-shelf-character-goods-catalog).
 
 **FIRST VIEWPORT:**
-- **Rail:** a 232px program-blue rail on the left with standard navigation (Search, Documents, Tags, Upload; Admin group) and system status at the foot (local model, document count, queue).
+- **Rail:** a 232px program-blue rail on the left with standard navigation (Search, Tags, Upload; Admin group; the documents list is the search page browsing with no query) and system status at the foot (local model, document count, queue).
 - **Search box:** a 64px search box with a 2px ink border spans the main area. Below it, one line of syntax help, and `/` focuses search.
 - **Filter column (248px):** category filters as pictogram plus count, each with a bar drawn to scale (raise from rw-manual-acetate-tab-board). Under them, a document-date strip that places each document as a dot at its true date in its category colour, with one click target per year and the selected year as a band (raise from notation-diagram-systems-labanotation).
 - **Results:** rows ordered by document date. The primary action is the search button and each result title is a link.

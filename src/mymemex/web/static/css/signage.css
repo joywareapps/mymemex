@@ -315,6 +315,14 @@ html:not(.dark) .searchbar button { color: #fff; }
 .tl-labels { position: relative; height: 20px; margin-top: 6px; font-size: 12px; color: var(--muted); }
 .tl-labels span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 
+.states { margin-top: 28px; }
+.state-mark { width: 14px; height: 14px; justify-self: center; box-shadow: inset 0 0 0 2px var(--muted); }
+.state-ready .state-mark { background: var(--muted); box-shadow: none; }
+.state-failed .state-mark { box-shadow: inset 0 0 0 2px var(--danger); }
+.state-failed .label { color: var(--danger); }
+.states .facet .bar i { background: var(--muted); }
+.states .state-failed .bar i { background: var(--danger); }
+
 /* Results */
 .results { min-width: 0; }
 .results-head {
@@ -329,7 +337,30 @@ html:not(.dark) .searchbar button { color: #fff; }
   background: transparent; border: 0; border-bottom: 1px solid var(--rule);
   padding: 2px 0; cursor: pointer;
 }
-.filters-active { font-size: 14px; color: var(--muted); margin: 0 0 8px; }
+.filters-active { font-size: 15px; color: var(--muted); margin: 6px 0 8px; }
+.filters-active b { color: var(--ink); font-weight: 600; }
+.head-tools { display: flex; align-items: baseline; gap: 20px; }
+.head-tools .link-btn { font-size: 14px; }
+.bulk {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  margin: 8px 0 0; padding: 10px 0;
+  background: var(--ground); border-bottom: 2px solid var(--rule-strong);
+  font-size: 15px;
+}
+.bulk .count { font-weight: 600; }
+.bulk-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pick-all, .pick { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.pick-all input, .pick input { width: 20px; height: 20px; accent-color: var(--rule-strong); margin: 0; }
+.pick { position: relative; z-index: 1; align-self: start; padding-top: 14px; justify-content: center; }
+.selecting .row { grid-template-columns: 32px 48px minmax(0, 1fr) auto; }
+/* In select mode a tap anywhere on the row toggles it; only the title text opens the document */
+.selecting .row h3 a::after { content: none; }
+.selecting .pick { position: static; }
+.selecting .pick::after { content: ""; position: absolute; inset: 0; cursor: pointer; }
+.selecting .row h3 a { position: relative; z-index: 2; }
+.set-apart { margin-left: 24px; }
+.row.picked { background: color-mix(in srgb, var(--focus) 8%, transparent); }
 .filters-active a { color: var(--link); margin-left: 6px; }
 
 .row {
@@ -579,6 +610,12 @@ html:not(.dark) .btn-primary { color: #fff; }
   .row .when strong { display: inline; font-size: 15px; margin-right: 6px; }
   .row .main { grid-column: 2; }
   .row .pic { grid-row: 1 / span 2; }
+  .bulk { top: 56px; }
+  .selecting .row { grid-template-columns: 32px 40px minmax(0, 1fr); }
+  .selecting .row .pic { grid-column: 2; }
+  .selecting .row .main, .selecting .row .when { grid-column: 3; }
+  .pick { grid-row: 1 / span 2; padding-top: 8px; }
+  .pick input { width: 24px; height: 24px; }
 }
 
 @media (max-width: 1099px) {

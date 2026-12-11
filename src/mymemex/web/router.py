@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
@@ -38,43 +39,17 @@ async def login_page(request: Request):
 @router.get("/")
 async def document_list(
     request: Request,
-    page: int = Query(1, ge=1),
-    per_page: int = Query(50, ge=1, le=200),
     status: str | None = None,
     tag: str | None = None,
-    sort_by: str = "ingested_at",
-    sort_order: str = "desc",
 ):
-    """Document list / dashboard page."""
-    async with get_session() as session:
-        doc_service = DocumentService(session)
-        tag_service = TagService(session)
-
-        items, total = await doc_service.list_documents(
-            page=page,
-            per_page=per_page,
-            status=status,
-            tag=tag,
-            sort_by=sort_by,
-            sort_order=sort_order,
-        )
-        all_tags = await tag_service.list_tags()
-
-    total_pages = max(1, (total + per_page - 1) // per_page)
-
-    return templates.TemplateResponse(request, "index.html", {
-        "documents": items,
-        "total": total,
-        "page": page,
-        "per_page": per_page,
-        "total_pages": total_pages,
-        "status_filter": status,
-        "tag_filter": tag,
-        "sort_by": sort_by,
-        "sort_order": sort_order,
-        "tags": all_tags,
-        "check_setup": True,
-    })
+    """The library now lives on the search page; keep old links working."""
+    params = {}
+    if tag:
+        params["tag"] = tag
+    if status in sum(SearchService.STATE_GROUPS.values(), ()):
+        params["state"] = SearchService.state_for(status)
+    url = "/ui/search" + (f"?{urlencode(params)}" if params else "")
+    return RedirectResponse(url=url, status_code=302)
 
 
 @router.get("/document/{document_id}")
@@ -130,13 +105,18 @@ async def search_page(
     sort: str = "date",
     category: str | None = None,
     year: str | None = None,
+    state: str | None = None,
+    tag: str | None = None,
 ):
-    """Search page: full-text/hybrid search, or browsing by category and year."""
-    if sort not in ("date", "relevance"):
+    """Search page: full-text/hybrid search, or browsing the whole library."""
+    q = (q or "").strip()
+    if sort not in (("date", "relevance") if q else ("date", "added", "title")):
         sort = "date"
+    if state not in SearchService.STATE_GROUPS:
+        state = None
+    tag = (tag or "").strip() or None
     if mode not in ("keyword", "hybrid"):
         mode = "keyword"
-    q = (q or "").strip()
     if category and categories.group_by_key(category) is None:
         category = None
     if year and not (year.isdigit() and len(year) == 4):
@@ -145,7 +125,7 @@ async def search_page(
     results: list[dict] = []
     total = 0
     error = None
-    facets: dict = {"categories": [], "timeline": None}
+    facets: dict = {"categories": [], "timeline": None, "states": []}
 
     async with get_session() as session:
         config = request.app.state.config
@@ -157,23 +137,26 @@ async def search_page(
                 unfiltered = data["results"]
                 seen: set[int] = set()
                 docs = []
+                unfiltered = [r for r in unfiltered if service.matches_filters(r, None, None, None, tag)]
                 for r in unfiltered:
                     if r["document_id"] not in seen:
                         seen.add(r["document_id"])
-                        docs.append((r.get("category"), r.get("effective_date")))
+                        docs.append((r.get("category"), r.get("effective_date"), r.get("status")))
                 facets = service.group_facets(docs)
-                results = [r for r in unfiltered if service.matches_filters(r, category, year)]
+                results = [r for r in unfiltered if service.matches_filters(r, category, year, state)]
                 total = len(results)
             except Exception as e:
                 error = str(e)
         elif q:
             results, total = await service.keyword_search(
-                q, page, per_page, sort=sort, category=category, year=year
+                q, page, per_page, sort=sort, category=category, year=year, state=state, tag=tag
             )
-            facets = await service.facets(q)
+            facets = await service.facets(q, tag=tag)
         else:
-            results, total = await service.browse(page, per_page, category=category, year=year)
-            facets = await service.facets()
+            results, total = await service.browse(
+                page, per_page, category=category, year=year, state=state, tag=tag, sort=sort
+            )
+            facets = await service.facets(tag=tag)
 
     total_pages = max(1, (total + per_page - 1) // per_page) if total else 1
 
@@ -183,6 +166,8 @@ async def search_page(
         "sort": sort,
         "category": category,
         "year": year,
+        "state": state,
+        "tag": tag,
         "facets": facets,
         "results": results,
         "total": total,

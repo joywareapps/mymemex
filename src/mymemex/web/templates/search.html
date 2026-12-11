@@ -2,21 +2,27 @@
 {% block title %}{% if query %}{{ query }} — {% endif %}Search — MyMemex{% endblock %}
 
 {#- Link to this page with some parameters changed. Pass "" to drop a filter. -#}
-{%- macro href(cat='_', yr='_', pg=1, srt='_') -%}
+{%- macro href(cat='_', yr='_', pg=1, srt='_', st='_', tg='_') -%}
 {%- set p = {} -%}
 {%- if query %}{% set _ = p.update({'q': query}) %}{% if mode != 'keyword' %}{% set _ = p.update({'mode': mode}) %}{% endif %}{% endif -%}
 {%- set c = category if cat == '_' else cat -%}
 {%- set y = year if yr == '_' else yr -%}
 {%- set s = sort if srt == '_' else srt -%}
+{%- set sv = state if st == '_' else st -%}
+{%- set tv = tag if tg == '_' else tg -%}
 {%- if c %}{% set _ = p.update({'category': c}) %}{% endif -%}
 {%- if y %}{% set _ = p.update({'year': y}) %}{% endif -%}
-{%- if query and s != 'date' %}{% set _ = p.update({'sort': s}) %}{% endif -%}
+{%- if sv %}{% set _ = p.update({'state': sv}) %}{% endif -%}
+{%- if tv %}{% set _ = p.update({'tag': tv}) %}{% endif -%}
+{%- if s and s != 'date' %}{% set _ = p.update({'sort': s}) %}{% endif -%}
 {%- if pg > 1 %}{% set _ = p.update({'page': pg}) %}{% endif -%}
 /ui/search{% if p %}?{{ p|urlencode }}{% endif %}
 {%- endmacro -%}
 
 {%- set date_notes = {'created': 'File created', 'modified': 'File date', 'ingested': 'Added'} -%}
 {%- set active_group = category_by_key(category) -%}
+{%- set any_filter = category or year or state or tag -%}
+{%- set state_labels = {'ready': 'Ready', 'working': 'Not ready yet', 'failed': 'Failed'} -%}
 
 {% block content %}
 <div class="search-page">
@@ -41,7 +47,7 @@
                  x-init="$el.open = wide.matches; wide.addEventListener('change', e => { if (e.matches) $el.open = true })"
                  open>
             <summary>
-                <span>Filter{% if active_group or year %} · {{ [active_group.label if active_group else None, year]|select|join(', ') }}{% endif %}</span>
+                <span>Filter{% if any_filter %} · {{ [active_group.label if active_group else None, year, state_labels.get(state), tag]|select|join(', ') }}{% endif %}</span>
                 <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.6 8.6L12 15l6.4-6.4 1.4 1.4L12 17.8 4.2 10z"/></svg>
             </summary>
             <div>
@@ -59,6 +65,23 @@
                 <span class="bar" aria-hidden="true"><i style="width: {{ (n / max_n * 100)|round(1) }}%{% if g.key == 'other' %}; background: var(--muted){% endif %}"></i></span>
             </a>
             {% endfor %}
+            {% endif %}
+
+            {% set sts = facets.states %}
+            {% if sts and (sts|length > 1 or sts[0][0] != 'ready' or state) %}
+            {% set st_total = sts|map(attribute=1)|sum %}
+            <div class="states">
+                <h2 class="cond-head">State</h2>
+                {% for k, n in sts %}
+                {% set on = state == k %}
+                <a class="facet state-{{ k }}" href="{{ href(st='' if on else k) }}" {% if on %}aria-current="true"{% endif %}>
+                    <span class="state-mark" aria-hidden="true"></span>
+                    <span class="label">{{ state_labels[k] }}</span>
+                    <span class="n">{{ n }}</span>
+                    <span class="bar" aria-hidden="true"><i style="width: {{ (n / st_total * 100)|round(1) }}%"></i></span>
+                </a>
+                {% endfor %}
+            </div>
             {% endif %}
 
             {% set tl = facets.timeline %}
@@ -89,14 +112,40 @@
             </div>
             {% endif %}
 
-            {% if category or year %}
-            <a class="facet-clear" href="{{ href(cat='', yr='') }}">Clear filters</a>
+            {% if any_filter %}
+            <a class="facet-clear" href="{{ href(cat='', yr='', st='', tg='') }}">Clear filters</a>
             {% endif %}
             </div>
         </details>
     </aside>
 
-    <section class="results" aria-labelledby="results-count">
+    <section class="results" aria-labelledby="results-count" :class="selecting && 'selecting'"
+             x-data="{
+                selecting: false, picked: [], confirmRemove: false, busy: false,
+                allIds: [{% for r in results %}{{ r.document_id }}{% if not loop.last %},{% endif %}{% endfor %}],
+                progress: '',
+                closeConfirm() { this.confirmRemove = false; this.$nextTick(() => this.$refs.removeBtn.focus()); },
+                async bulk(action) {
+                    this.busy = true;
+                    const ids = [...this.picked];
+                    const verb = action === 'remove' ? 'Removing' : 'Queuing';
+                    let ok = 0;
+                    for (const [i, id] of ids.entries()) {
+                        this.progress = verb + ' ' + (i + 1) + ' of ' + ids.length + '…';
+                        try {
+                            const r = await fetch('/api/v1/documents/' + id + (action === 'remove' ? '' : '/reprocess'),
+                                                  {method: action === 'remove' ? 'DELETE' : 'POST', credentials: 'same-origin'});
+                            if (r.ok) ok++;
+                        } catch (e) { /* counted as failed below */ }
+                    }
+                    const failed = ids.length - ok;
+                    const what = ok + ' document' + (ok === 1 ? '' : 's');
+                    let msg = action === 'remove' ? 'Removed ' + what + ' from the archive.' : 'Queued ' + what + ' to read again.';
+                    if (failed) msg += ' ' + failed + ' could not be ' + (action === 'remove' ? 'removed.' : 'queued.');
+                    sessionStorage.setItem('toast', JSON.stringify({type: failed ? 'error' : 'info', message: msg}));
+                    location.reload();
+                }
+             }">
         {% if error %}
         <div class="error-box" role="alert">
             <span class="stamp" style="margin:0">Search failed</span>
@@ -110,30 +159,59 @@
             <h2 class="cond-head" id="results-count">
                 {% if query %}{{ total }} match{{ 'es' if total != 1 }}{% else %}{{ total }} document{{ 's' if total != 1 }}{% endif %}
             </h2>
-            {% if query and results %}
-            <form method="get" action="/ui/search">
-                <input type="hidden" name="q" value="{{ query }}">
-                {% if mode != 'keyword' %}<input type="hidden" name="mode" value="{{ mode }}">{% endif %}
-                {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
-                {% if year %}<input type="hidden" name="year" value="{{ year }}">{% endif %}
-                <label for="sort">Order</label>
-                <select id="sort" name="sort" onchange="this.form.submit()">
-                    <option value="date" {{ "selected" if sort == "date" }}>Newest document first</option>
-                    <option value="relevance" {{ "selected" if sort == "relevance" }}>Best match first</option>
-                </select>
-                <noscript><button type="submit">Apply</button></noscript>
-            </form>
-            {% elif not query and results %}
-            <span class="hint" style="margin:0">Newest document first</span>
+            {% if results %}
+            <div class="head-tools">
+                <form method="get" action="/ui/search">
+                    {% for k, v in {'q': query, 'mode': (mode if query and mode != 'keyword' else ''), 'category': category, 'year': year, 'state': state, 'tag': tag}.items() if v %}
+                    <input type="hidden" name="{{ k }}" value="{{ v }}">
+                    {% endfor %}
+                    <label for="sort">Order</label>
+                    <select id="sort" name="sort" onchange="this.form.submit()">
+                        <option value="date" {{ "selected" if sort == "date" }}>Newest document first</option>
+                        {% if query %}
+                        <option value="relevance" {{ "selected" if sort == "relevance" }}>Best match first</option>
+                        {% else %}
+                        <option value="added" {{ "selected" if sort == "added" }}>Recently added</option>
+                        <option value="title" {{ "selected" if sort == "title" }}>Title A–Z</option>
+                        {% endif %}
+                    </select>
+                    <noscript><button type="submit">Apply</button></noscript>
+                </form>
+                {% if not demo_mode %}
+                <button type="button" class="link-btn" x-show="!selecting" @click="selecting = true">Select</button>
+                {% endif %}
+            </div>
             {% endif %}
         </div>
+        {% if tag %}
+        <p class="filters-active">Tagged <b>{{ tag }}</b><a href="{{ href(tg='') }}">Remove tag filter</a></p>
+        {% endif %}
+
+        {% if not demo_mode and results %}
+        <div class="bulk" x-show="selecting" x-cloak role="region" aria-label="Selected documents" @keydown.escape="confirmRemove && closeConfirm()">
+            <label class="pick-all"><input type="checkbox" :checked="picked.length && picked.length === allIds.length" @change="picked = $event.target.checked ? [...allIds] : []"> All on this page</label>
+            <span class="count" aria-live="polite" x-text="progress || (picked.length + ' selected')"></span>
+            <span class="actions-gap"></span>
+                <span class="bulk-actions" x-show="!confirmRemove">
+                    <button type="button" class="btn" :disabled="!picked.length || busy" @click="bulk('reprocess')">Read again</button>
+                    <button type="button" class="btn btn-danger set-apart" x-ref="removeBtn" :disabled="!picked.length || busy" @click="confirmRemove = true; $nextTick(() => $refs.keepBtn.focus())">Remove…</button>
+                    <button type="button" class="btn btn-quiet" :disabled="busy" @click="selecting = false; picked = []">Done</button>
+                </span>
+                <span class="bulk-actions" x-show="confirmRemove" x-cloak>
+                    <span x-text="'Remove ' + picked.length + ' document' + (picked.length === 1 ? '' : 's') + ' from the archive? Files on disk stay.'"></span>
+                    <button type="button" class="btn btn-danger solid" :disabled="busy" @click="bulk('remove')">Remove</button>
+                    <button type="button" class="btn btn-quiet" x-ref="keepBtn" :disabled="busy" @click="closeConfirm()">Keep</button>
+                </span>
+        </div>
+        {% endif %}
 
         {% for r in results %}
         {% set g = category_group(r.category) %}
         {% set from = r.fields|sender %}
         {% set money = r.fields|amounts %}
         {% set ref = r.fields|reference %}
-        <article class="row"{% if r.language %} lang="{{ r.language }}"{% endif %}>
+        <article class="row"{% if r.language %} lang="{{ r.language }}"{% endif %} :class="picked.includes({{ r.document_id }}) && 'picked'">
+            {% if not demo_mode %}<label class="pick" x-show="selecting" x-cloak><input type="checkbox" value="{{ r.document_id }}" x-model.number="picked" aria-label="Select {{ r.title or r.original_filename }}"></label>{% endif %}
             <span class="pic lg" data-cat="{{ g.key }}" title="{{ g.label }}"><svg aria-hidden="true"><use href="#pg-{{ g.icon }}"/></svg></span>
             <div class="main">
                 <h3><a href="/ui/document/{{ r.document_id }}">{{ r.title or r.original_filename or "Untitled document" }}</a></h3>
@@ -167,12 +245,16 @@
                 <span class="stamp wait">Waiting for {{ "AI model" if r.status == "waiting_llm" else "text recognition" }}</span>
                 {% endif %}
             </div>
+            {% if sort == 'added' and r.added_date %}
+            <div class="when weak"><strong>{{ r.added_date|dmy }}</strong>Added</div>
+            {% else %}
             <div class="when{% if r.date_source != 'document' %} weak{% endif %}">
                 {% if r.effective_date %}
                 <strong>{{ r.effective_date|dmy }}</strong>
                 {% if r.date_source != 'document' %}{{ date_notes.get(r.date_source, 'Date') }} · no document date{% endif %}
                 {% else %}<strong>—</strong>No date{% endif %}
             </div>
+            {% endif %}
         </article>
         {% endfor %}
 
@@ -180,13 +262,13 @@
         <div class="empty">
             <span class="pic xl" data-cat="archive" aria-hidden="true"><svg><use href="#ui-docs"/></svg></span>
             {% if query %}
-            <h2>Nothing matches “{{ query }}”{% if active_group or year %} in {{ [active_group.label if active_group else None, year]|select|join(', ') }}{% endif %}</h2>
-            {% if category or year %}<p><a href="{{ href(cat='', yr='') }}">Search all documents</a> instead of only this filter.</p>{% endif %}
+            <h2>Nothing matches “{{ query }}”{% if any_filter %} in {{ [active_group.label if active_group else None, year, state_labels.get(state), tag]|select|join(', ') }}{% endif %}</h2>
+            {% if any_filter %}<p><a href="{{ href(cat='', yr='', st='', tg='') }}">Search all documents</a> instead of only this filter.</p>{% endif %}
             {% if mode == 'keyword' %}<p>Try <a href="/ui/search?{{ {'q': query, 'mode': 'hybrid'}|urlencode }}">Words + meaning</a>, which also finds documents that use different words for the same thing.</p>{% endif %}
             <p>Part of a word works too: <code>zeugnis</code> finds “Jahreszeugnis”.</p>
-            {% elif category or year %}
+            {% elif any_filter %}
             <h2>No documents here yet</h2>
-            <p><a href="{{ href(cat='', yr='') }}">Show all documents</a></p>
+            <p><a href="{{ href(cat='', yr='', st='', tg='') }}">Show all documents</a></p>
             {% else %}
             <h2>Your archive is empty</h2>
             <p>{% if demo_mode %}This demo has no documents loaded.{% else %}<a href="/ui/upload">Upload a document</a> or <a href="/ui/admin/watch-folders">watch a folder</a>; new scans are read, dated and sorted into the kinds on the left.{% endif %}</p>
@@ -204,4 +286,19 @@
         {% endif %}
     </section>
 </div>
+{% endblock %}
+
+{% block scripts %}
+{% if not demo_mode and not query %}
+<script>
+// First run: send a fresh install to the setup wizard (never in the read-only demo).
+(async () => {
+    if (localStorage.getItem('setup_skipped')) return;
+    try {
+        const r = await fetch('/api/v1/admin/setup/status', {credentials: 'same-origin'});
+        if (r.ok && (await r.json()).needs_setup) window.location.href = '/ui/admin/setup';
+    } catch (e) { /* never block the page */ }
+})();
+</script>
+{% endif %}
 {% endblock %}

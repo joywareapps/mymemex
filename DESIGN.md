@@ -203,7 +203,7 @@ The system rejects the grey admin table with one blue accent, and the dark neon 
 - States as stamps; German number and date formats.
 - Phone-first adaptation: the rail becomes a 56px top bar, filters fold into a closed disclosure.
 
-**Migration status (not part of the system).** The shell (base.html), the search page and the document detail page are migrated. The documents list, tags, upload and admin pages still render legacy Tailwind content inside the new shell; Tailwind's runtime CDN and style.css load only to keep them working. The marketing site (website/) is pending: it will adopt this world in Persuade mode with a larger display scale, and its current styling is not part of this system.
+**Migration status (not part of the system).** The shell (base.html), the search page and the document detail page are migrated. The old documents list is folded into the search page: /ui/ redirects there, and browsing adds State and tag filters, date/added/title order and a Select mode for bulk Read again and Remove. The tags, upload and admin pages still render legacy Tailwind content inside the new shell; Tailwind's runtime CDN and style.css load only to keep them working. The marketing site (website/) is pending: it will adopt this world in Persuade mode with a larger display scale, and its current styling is not part of this system.
 
 **Settled decisions (2026-12-11).** The pictogram set is ten kinds: Insurance, Invoices & receipts, Tax, Health, Contracts, Home & utilities, Bank, Vehicle, Work, plus outlined Other; services/categories.py is the mapping of record, and the classifier/extractor prompts name `vehicle_document` / `vehicle`. Barlow and Barlow Condensed are self-hosted from static/fonts (css/fonts.css, SIL OFL 1.1 in static/fonts/OFL.txt); no font is fetched from a third party. The logo is the archive-box glyph `ui-docs` in a square tile (white on the rail, ink on light grounds; static/favicon.svg).
 
@@ -306,6 +306,12 @@ The signature: a square tile filled with the category colour and a white solid g
 
 ### Result Row
 A three-column grid: 48px pictogram, fluid text, right-aligned date, 20px column gap, 18px vertical padding, a 1px rule below. Text column: Title link (the whole row is its hit area through a stretched `::after`), sender line with page info, a facts line of amounts and a reference separated by muted middots, and a two-line clamped snippet with Highlighter marks. The date column shows the Date Figure; when the date is not the document's own it turns weak (muted, 500) and names its source ("File date · no document date"). Hover underlines the title; keyboard focus outlines the entire row 4px out.
+
+### Select Mode And Bulk Bar
+Off by default; a "Select" text button beside the sort control turns it on. Each row gains a 20px checkbox (24px on phones) and the whole row becomes its tap target; only the title text still opens the document. A picked row takes focus at 8%. A sticky bar under the results head (below the 56px top bar on phones) holds "All on this page", the live count (which turns into progress, "Removing 3 of 12…", while a run is going), Read again, Remove… set apart by 24px, and Done. Remove… opens an inline confirm that names the count, says files on disk stay, turns solid red only on the confirming button and puts focus on Keep; Escape or Keep returns focus to Remove…. Results arrive as a toast after reload.
+
+### State Facet
+Shown under the categories only when something is not ready or a state is selected: Ready, Not ready yet (pending, processing, waiting for OCR or AI model) and Failed, each with a 14px mark echoing the stamp border (filled muted, outlined muted, outlined red) and a facet bar to scale.
 
 ### Stamp
 A state label set like a rubber stamp: 2px border and text in Stamp Red, Stamp type, 2px 8px padding. The waiting variant ("Reading document…", "Waiting for AI model") uses muted. A failure stamp may carry a 14px muted note with the last error.

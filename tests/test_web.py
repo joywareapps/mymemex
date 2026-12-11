@@ -98,26 +98,49 @@ def empty_client(web_config, web_db):
 # --- Document List ---
 
 
-def test_document_list_returns_html(web_client):
-    """GET /ui/ returns 200 with HTML content."""
-    resp = web_client.get("/ui/")
-    assert resp.status_code == 200
-    assert "text/html" in resp.headers["content-type"]
-    assert "Documents" in resp.text
+def test_document_list_redirects_to_library(web_client):
+    """GET /ui/ lands on the search page, which lists the library."""
+    resp = web_client.get("/ui/", follow_redirects=False)
+    assert resp.status_code == 302
+    assert resp.headers["location"] == "/ui/search"
+
+
+def test_document_list_redirect_keeps_filters(web_client):
+    """Old /ui/?tag=…&status=… links map onto the search page's filters."""
+    resp = web_client.get("/ui/?tag=test-tag&status=waiting_llm", follow_redirects=False)
+    assert resp.headers["location"] == "/ui/search?tag=test-tag&state=working"
 
 
 def test_document_list_shows_documents(web_client):
-    """Document list includes seeded document."""
+    """Following the redirect shows the seeded document."""
     resp = web_client.get("/ui/")
     assert resp.status_code == 200
     assert "web-test.pdf" in resp.text
 
 
 def test_document_list_empty_state(empty_client):
-    """Empty document list shows empty state message."""
+    """An empty library explains how to add documents."""
     resp = empty_client.get("/ui/")
     assert resp.status_code == 200
-    assert "No documents yet" in resp.text
+    assert "Your archive is empty" in resp.text
+
+
+def test_library_tag_and_state_filters(web_client):
+    """Tag and processing-state filters narrow the library."""
+    assert "1 document" in web_client.get("/ui/search?tag=test-tag").text
+    assert "0 documents" in web_client.get("/ui/search?tag=nope").text
+    # The seeded document was never processed, so it is still being read.
+    assert "1 document" in web_client.get("/ui/search?state=working").text
+    assert "0 documents" in web_client.get("/ui/search?state=failed").text
+    assert "Tagged <b>test-tag</b>" in web_client.get("/ui/search?tag=test-tag").text
+
+
+def test_library_sort_options(web_client):
+    """Browsing offers date, added and title order; bad values fall back."""
+    resp = web_client.get("/ui/search?sort=title")
+    assert '<option value="title" selected>Title A–Z</option>' in resp.text
+    resp = web_client.get("/ui/search?sort=relevance")
+    assert '<option value="date" selected>Newest document first</option>' in resp.text
 
 
 # --- Document Detail ---

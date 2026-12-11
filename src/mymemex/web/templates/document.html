@@ -195,7 +195,7 @@
                 <ul class="chips">
                     {% for tag in doc.tags %}
                     <li class="chip">
-                        <a href="/ui/?tag={{ tag|urlencode }}">{{ tag }}</a>
+                        <a href="/ui/search?tag={{ tag|urlencode }}">{{ tag }}</a>
                         {% if not demo_mode %}
                         <button type="button" data-tag="{{ tag }}" aria-label="Remove tag {{ tag }}"
                                 @click="fetch('/api/v1/documents/{{ doc.id }}', {method: 'PATCH', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({remove_tags: [$el.dataset.tag]})}).then(r => r.ok ? location.reload() : $dispatch('toast', {type: 'error', message: 'Could not remove the tag.'}))">

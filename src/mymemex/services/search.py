@@ -37,6 +37,8 @@ class SearchService:
         sort: str = "date",
         category: str | None = None,
         year: str | None = None,
+        state: str | None = None,
+        tag: str | None = None,
     ) -> tuple[list[dict], int]:
         """Full-text keyword search using SQLite FTS5.
 
@@ -45,7 +47,7 @@ class SearchService:
         """
         rows, total = await self.chunk_repo.fulltext_search(
             query, page=page, per_page=per_page, sort=sort,
-            **self._filter_args(category, year),
+            **self._filter_args(category, year, state, tag),
         )
         results = await self._enrich_keyword_results(rows)
         return results, total
@@ -56,10 +58,14 @@ class SearchService:
         per_page: int = 20,
         category: str | None = None,
         year: str | None = None,
+        state: str | None = None,
+        tag: str | None = None,
+        sort: str = "date",
     ) -> tuple[list[dict], int]:
-        """All documents newest-first, optionally filtered; no query needed."""
+        """All documents, optionally filtered; no query needed."""
         ids, total = await self.doc_repo.browse(
-            page=page, per_page=per_page, **self._filter_args(category, year)
+            page=page, per_page=per_page, sort=sort,
+            **self._filter_args(category, year, state, tag),
         )
         results = []
         for doc_id in ids:
@@ -68,19 +74,33 @@ class SearchService:
                 results.append(await self._doc_result(doc))
         return results, total
 
-    async def facets(self, query: str | None = None) -> dict:
-        """Category counts and a date timeline of the matching documents."""
+    async def facets(self, query: str | None = None, tag: str | None = None) -> dict:
+        """Category, state and date facets of the matching documents (within a tag)."""
         if query:
-            docs = await self.chunk_repo.fulltext_facets(query)
+            docs = await self.chunk_repo.fulltext_facets(query, tag=tag)
         else:
-            docs = await self.doc_repo.facets()
+            docs = await self.doc_repo.facets(tag=tag)
         return self.group_facets(docs)
+
+    # Processing states as the UI groups them.
+    STATE_GROUPS: dict[str, tuple[str, ...]] = {
+        "ready": ("processed",),
+        "working": ("pending", "processing", "waiting_llm", "waiting_ocr"),
+        "failed": ("failed",),
+    }
+
+    @classmethod
+    def state_for(cls, status: str | None) -> str:
+        for key, values in cls.STATE_GROUPS.items():
+            if status in values:
+                return key
+        return "working" if status else ""
 
     # How many years the date strip spans at most (the newest ones).
     TIMELINE_YEARS = 16
 
     @classmethod
-    def group_facets(cls, docs: list[tuple[str | None, str | None]]) -> dict:
+    def group_facets(cls, docs: list[tuple]) -> dict:
         """Group (category, ISO date) pairs into filter counts and a timeline.
 
         The timeline places every document at its true date on a linear axis
@@ -89,8 +109,13 @@ class SearchService:
         from datetime import date
 
         counts: dict[str, int] = {}
+        states: dict[str, int] = {}
         dated: list[tuple[date, str]] = []
-        for raw, iso in docs:
+        for row in docs:
+            raw, iso = row[0], row[1]
+            if len(row) > 2:
+                st = cls.state_for(row[2])
+                states[st] = states.get(st, 0) + 1
             key = cats.group_for(raw).key
             counts[key] = counts.get(key, 0) + 1
             if iso and len(iso) >= 10:
@@ -133,11 +158,22 @@ class SearchService:
                     for y in range(y0, y1 + 1)
                 ],
             }
-        return {"categories": groups, "timeline": timeline}
+        return {
+            "categories": groups,
+            "timeline": timeline,
+            "states": [(k, states[k]) for k in cls.STATE_GROUPS if states.get(k)],
+        }
 
     @staticmethod
-    def matches_filters(result: dict, category: str | None, year: str | None) -> bool:
+    def matches_filters(
+        result: dict, category: str | None, year: str | None,
+        state: str | None = None, tag: str | None = None,
+    ) -> bool:
         """Post-filter for result lists that were not filtered in SQL (hybrid)."""
+        if state and SearchService.state_for(result.get("status")) != state:
+            return False
+        if tag and tag not in (result.get("tags") or []):
+            return False
         if category and cats.group_for(result.get("category")).key != category:
             return False
         if year and (result.get("effective_date") or "")[:4] != year:
@@ -145,9 +181,15 @@ class SearchService:
         return True
 
     @staticmethod
-    def _filter_args(category: str | None, year: str | None) -> dict:
+    def _filter_args(
+        category: str | None, year: str | None, state: str | None = None, tag: str | None = None
+    ) -> dict:
         group = cats.group_by_key(category)
-        args: dict = {"year": year if year and year.isdigit() and len(year) == 4 else None}
+        args: dict = {
+            "year": year if year and year.isdigit() and len(year) == 4 else None,
+            "states": SearchService.STATE_GROUPS.get(state or ""),
+            "tag": tag or None,
+        }
         if group is not None:
             args["categories"] = group.raw
             args["other_excludes"] = cats.KNOWN_RAW
@@ -188,6 +230,7 @@ class SearchService:
             "original_filename": doc.original_filename,
             "snippet": None,
             "summary": doc.summary,
+            "added_date": doc.ingested_at.isoformat() if doc.ingested_at else None,
             "tags": tags,
             "document_date": document_date,
             "effective_date": effective_date,
