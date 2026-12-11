@@ -316,16 +316,39 @@ def test_upload_page(web_client):
 
 
 def test_static_css(web_client):
-    """Static CSS file is served."""
-    resp = web_client.get("/ui/static/css/style.css")
-    assert resp.status_code == 200
-    assert "text/css" in resp.headers["content-type"]
+    """The design system's stylesheets are served."""
+    for path in ("/ui/static/css/signage.css", "/ui/static/css/fonts.css"):
+        resp = web_client.get(path)
+        assert resp.status_code == 200
+        assert "text/css" in resp.headers["content-type"]
 
 
-def test_static_htmx(web_client):
-    """HTMX JS file is served."""
-    resp = web_client.get("/ui/static/js/htmx.min.js")
+def test_no_runtime_css_framework(web_client):
+    """Every page is on signage.css: no Tailwind runtime or legacy stylesheet."""
+    for page in ("/ui/search", "/ui/tags", "/ui/upload", "/ui/admin/settings", "/ui/admin/queue", "/ui/login"):
+        html = web_client.get(page).text
+        assert "cdn.tailwindcss.com" not in html, page
+        assert "style.css" not in html, page
+
+
+@pytest.mark.parametrize("path,heading", [
+    ("/ui/admin/settings", "<h1>Settings</h1>"),
+    ("/ui/admin/watch-folders", "<h1>Watch folders</h1>"),
+    ("/ui/admin/routing", "<h1>Routing rules</h1>"),
+    ("/ui/admin/backup", "<h1>Backup</h1>"),
+    ("/ui/admin/mcp", "<h1>MCP access</h1>"),
+    ("/ui/admin/users", "<h1>Users</h1>"),
+    ("/ui/admin/queue", "<h1>Queue</h1>"),
+    ("/ui/admin/logs", "<h1>Logs</h1>"),
+    ("/ui/admin/setup", "<h1>Welcome to MyMemex</h1>"),
+])
+def test_admin_pages_render(web_client, path, heading):
+    """Admin pages render in the design system, with inline editors instead of modals."""
+    resp = web_client.get(path)
     assert resp.status_code == 200
+    assert heading in resp.text
+    assert "fixed inset-0" not in resp.text
+    assert "confirm(" not in resp.text and "alert(" not in resp.text
 
 
 # --- Signage system: document detail, categories, formatting ---

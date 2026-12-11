@@ -1,235 +1,202 @@
 {% extends "base.html" %}
-{% block title %}Watch Folders — Admin — MyMemex{% endblock %}
+{% block title %}Watch folders — Admin — MyMemex{% endblock %}
 
 {% block content %}
-<div x-data="{
+<div class="page-admin" x-data="{
     folders: [],
-    showModal: false,
+    loaded: false,
+    editing: false,
     editFolder: null,
+    confirming: null,
     form: {path: '', patterns: '', is_active: true, file_policy: 'keep_original', archive_path: '', rename_template: ''},
     loading: false,
     rescanState: {},
     accessTest: null,
     accessTesting: false,
-    policies: ['keep_original', 'rename_template', 'move_to_archive', 'copy_organized', 'delete_original'],
+    policies: [
+        ['keep_original', 'Leave the file where it is'],
+        ['rename_template', 'Rename it in place'],
+        ['move_to_archive', 'Move it into the archive folder'],
+        ['copy_organized', 'Copy it into the archive folder, sorted'],
+        ['delete_original', 'Delete it after reading'],
+    ],
+    policyLabel(p) { const f = this.policies.find(x => x[0] === p); return f ? f[1] : p; },
     async load() {
-        const r = await fetch('/api/v1/admin/watch-folders');
-        const d = await r.json();
-        this.folders = d.folders;
+        const r = await fetch('/api/v1/admin/watch-folders', {credentials: 'same-origin'});
+        if (r.ok) this.folders = (await r.json()).folders;
+        this.loaded = true;
     },
-    openAdd() {
-        this.editFolder = null;
+    open(f) {
         this.accessTest = null;
-        this.form = {path: '', patterns: '', is_active: true, file_policy: 'keep_original', archive_path: '', rename_template: ''};
-        this.showModal = true;
+        this.editFolder = f || null;
+        this.form = f ? {
+            path: f.path, patterns: f.patterns.join(', '), is_active: f.is_active,
+            file_policy: f.file_policy, archive_path: f.archive_path || '', rename_template: f.rename_template || ''
+        } : {path: '', patterns: '', is_active: true, file_policy: 'keep_original', archive_path: '', rename_template: ''};
+        this.editing = true;
+        $nextTick(() => { $refs.editor.scrollIntoView({block: 'nearest'}); (f ? $refs.policy : $refs.path).focus(); });
     },
-    openEdit(f) {
-        this.accessTest = null;
-        this.editFolder = f;
-        this.form = {
-            path: f.path,
-            patterns: f.patterns.join(', '),
-            is_active: f.is_active,
-            file_policy: f.file_policy,
-            archive_path: f.archive_path || '',
-            rename_template: f.rename_template || ''
-        };
-        this.showModal = true;
-    },
+    close() { this.editing = false; },
     async save() {
         this.loading = true;
-        const patterns = this.form.patterns.split(',').map(p => p.trim()).filter(Boolean);
         const body = {
             path: this.form.path,
-            patterns,
+            patterns: this.form.patterns.split(',').map(p => p.trim()).filter(Boolean),
             is_active: this.form.is_active,
             file_policy: this.form.file_policy,
             archive_path: this.form.archive_path || null,
             rename_template: this.form.rename_template || null
         };
-        let r;
-        if (this.editFolder) {
-            r = await fetch('/api/v1/admin/watch-folders/' + this.editFolder.id, {
-                method: 'PATCH',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify(body)
-            });
-        } else {
-            r = await fetch('/api/v1/admin/watch-folders', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify(body)
-            });
+        const url = '/api/v1/admin/watch-folders' + (this.editFolder ? '/' + this.editFolder.id : '');
+        try {
+            const r = await fetch(url, {method: this.editFolder ? 'PATCH' : 'POST', credentials: 'same-origin',
+                headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+            if (r.ok) {
+                $dispatch('toast', {type: 'info', message: this.editFolder ? 'Saved the folder.' : 'Now watching ' + body.path + '.'});
+                this.editing = false;
+                await this.load();
+            } else {
+                let d = null; try { d = await r.json(); } catch {}
+                $dispatch('toast', {type: 'error', message: (d && typeof d.detail === 'string') ? d.detail : 'Could not save the folder (' + r.status + ').'});
+            }
+        } catch (e) {
+            $dispatch('toast', {type: 'error', message: 'The server could not be reached.'});
         }
         this.loading = false;
-        if (r.ok) {
-            this.showModal = false;
-            await this.load();
-        } else {
-            const d = await r.json();
-            alert(d.detail || 'Error saving folder');
-        }
     },
     async toggle(f) {
-        await fetch('/api/v1/admin/watch-folders/' + f.id, {
-            method: 'PATCH',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({is_active: !f.is_active})
-        });
+        const r = await fetch('/api/v1/admin/watch-folders/' + f.id, {method: 'PATCH', credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json'}, body: JSON.stringify({is_active: !f.is_active})});
+        if (!r.ok) $dispatch('toast', {type: 'error', message: 'Could not change the folder.'});
         await this.load();
     },
     async testAccess() {
         this.accessTesting = true;
         this.accessTest = null;
         try {
-            const r = await fetch('/api/v1/admin/watch-folders/' + this.editFolder.id + '/test-access', {method: 'POST'});
+            const r = await fetch('/api/v1/admin/watch-folders/' + this.editFolder.id + '/test-access', {method: 'POST', credentials: 'same-origin'});
             const d = await r.json();
-            if (r.ok) {
-                this.accessTest = d.ok
-                    ? {ok: true, msg: 'Write access OK — ' + d.path}
-                    : {ok: false, msg: d.error};
-            } else {
-                this.accessTest = {ok: false, msg: d.detail || 'Error ' + r.status};
-            }
+            this.accessTest = r.ok
+                ? (d.ok ? {ok: true, msg: 'MyMemex can write to ' + d.path + '.'} : {ok: false, msg: d.error})
+                : {ok: false, msg: d.detail || 'The server answered ' + r.status + '.'};
         } catch (e) {
-            this.accessTest = {ok: false, msg: 'Network error'};
+            this.accessTest = {ok: false, msg: 'The server could not be reached.'};
         }
         this.accessTesting = false;
     },
+    ruleCount: 0,
+    async askDelete(f, td) {
+        this.ruleCount = 0;
+        try {
+            const r = await fetch('/api/v1/admin/routing-rules?watch_directory_id=' + f.id, {credentials: 'same-origin'});
+            if (r.ok) this.ruleCount = (await r.json()).rules.length;
+        } catch {}
+        this.confirming = f.id;
+        this.$nextTick(() => requestAnimationFrame(() => td.querySelector('.keep-btn').focus()));
+    },
+    keep(td) { this.confirming = null; $nextTick(() => td.querySelector('.rm-trigger').focus()); },
     async del(f) {
-        if (!confirm('Remove watch folder ' + f.path + '?')) return;
-        await fetch('/api/v1/admin/watch-folders/' + f.id, {method: 'DELETE'});
+        const r = await fetch('/api/v1/admin/watch-folders/' + f.id, {method: 'DELETE', credentials: 'same-origin'});
+        const rules = this.ruleCount;
+        this.confirming = null;
+        $dispatch('toast', r.ok ? {type: 'info', message: 'Stopped watching ' + f.path + (rules ? ' and removed its ' + rules + ' routing rule' + (rules === 1 ? '' : 's') : '') + '. Its documents stay.'} : {type: 'error', message: 'Could not remove the folder.'});
         await this.load();
     },
     async rescan(f) {
-        this.rescanState[f.id] = {scanning: true, msg: ''};
+        this.rescanState[f.id] = {scanning: true};
         try {
-            const r = await fetch('/api/v1/admin/watch-folders/' + f.id + '/rescan', {method: 'POST'});
-            if (r.ok) {
-                const d = await r.json();
-                this.rescanState[f.id] = {scanning: false, msg: 'Queued ' + d.file_count + ' files'};
-            } else {
-                const d = await r.json().catch(() => ({}));
-                this.rescanState[f.id] = {scanning: false, msg: 'Error: ' + (d.detail || r.status)};
-            }
+            const r = await fetch('/api/v1/admin/watch-folders/' + f.id + '/rescan', {method: 'POST', credentials: 'same-origin'});
+            const d = await r.json().catch(() => ({}));
+            $dispatch('toast', r.ok
+                ? {type: 'info', message: 'Found ' + d.file_count + ' file' + (d.file_count === 1 ? '' : 's') + ' in ' + f.path + ' to read.'}
+                : {type: 'error', message: 'Rescan failed: ' + (d.detail || r.status)});
         } catch (e) {
-            this.rescanState[f.id] = {scanning: false, msg: 'Network error'};
+            $dispatch('toast', {type: 'error', message: 'The server could not be reached.'});
         }
-        setTimeout(() => { if (this.rescanState[f.id]) this.rescanState[f.id].msg = ''; }, 8000);
+        this.rescanState[f.id] = {scanning: false};
     }
-}" x-init="load()">
+}" x-init="load()" @keydown.escape="editing && close()">
 
-    <div class="flex items-center justify-between mb-6">
-        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Watch Folders</h1>
-        <button @click="openAdd()"
-                class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-sm transition-colors">
-            + Add Folder
-        </button>
-    </div>
+    <header class="page-head with-actions">
+        <h1>Watch folders</h1>
+        <div class="head-actions">
+            {% if not demo_mode %}<button type="button" class="btn btn-primary" @click="open()" x-show="!editing || editFolder">Add a folder</button>{% endif %}
+        </div>
+    </header>
+    <p class="lede">New files in these folders are read, dated and sorted on their own. The folder must be reachable from the server.</p>
 
-    <div class="bg-white dark:bg-gray-800 shadow rounded-lg overflow-x-auto overscroll-x-contain">
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-            <thead class="bg-gray-50 dark:bg-gray-900">
-                <tr>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Path</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Policy</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                    <th class="px-6 py-3"></th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+    <section class="editor" x-ref="editor" x-show="editing" x-cloak aria-labelledby="editor-head">
+        <form class="form" @submit.prevent="save()">
+            <h2 id="editor-head" x-text="editFolder ? 'Change ' + editFolder.path : 'Watch a new folder'"></h2>
+            <div class="field">
+                <label for="wf-path">Folder on the server</label>
+                <input id="wf-path" x-ref="path" class="code" x-model="form.path" type="text" :disabled="!!editFolder" placeholder="/data/scans/inbox">
+                <p class="help" x-show="editFolder">The path cannot change. Remove the folder and add it again to move it.</p>
+            </div>
+            <div class="field">
+                <label for="wf-patterns">Only these files</label>
+                <input id="wf-patterns" class="code" x-model="form.patterns" type="text" placeholder="*.pdf, *.png">
+                <p class="help">Comma-separated. Leave empty for PDFs and common image types.</p>
+            </div>
+            <div class="field">
+                <label for="wf-policy">After reading a file</label>
+                <select id="wf-policy" x-ref="policy" x-model="form.file_policy">
+                    <template x-for="p in policies" :key="p[0]"><option :value="p[0]" x-text="p[1]" :selected="p[0] === form.file_policy"></option></template>
+                </select>
+            </div>
+            <div class="field" x-show="form.file_policy === 'move_to_archive' || form.file_policy === 'copy_organized'">
+                <label for="wf-archive">Archive folder</label>
+                <input id="wf-archive" class="code" x-model="form.archive_path" type="text" placeholder="/data/archive">
+                <div class="form-actions" x-show="editFolder">
+                    <button type="button" class="btn" @click="testAccess()" :disabled="accessTesting" x-text="accessTesting ? 'Checking…' : 'Check write access'"></button>
+                    <span class="result-line" :class="accessTest?.ok ? 'ok' : 'bad'" x-show="accessTest" x-text="accessTest?.msg" aria-live="polite"></span>
+                </div>
+            </div>
+            <div class="field" x-show="form.file_policy === 'rename_template'">
+                <label for="wf-rename">New name</label>
+                <input id="wf-rename" class="code" x-model="form.rename_template" type="text" placeholder="{date}-{title}{ext}">
+                <p class="help">Uses <code>{date}</code>, <code>{title}</code>, <code>{category}</code>, <code>{ext}</code> and more.</p>
+            </div>
+            <label class="check">
+                <input type="checkbox" x-model="form.is_active">
+                <span>Watch it now</span>
+            </label>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary" :disabled="!form.path || loading" x-text="loading ? 'Saving…' : (editFolder ? 'Save changes' : 'Start watching')"></button>
+                <button type="button" class="btn btn-quiet" @click="close()">Cancel</button>
+            </div>
+        </form>
+    </section>
+
+    <div class="table-wrap">
+        <table class="data">
+            <thead><tr><th>Folder</th><th>After reading</th><th>State</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
                 <template x-for="f in folders" :key="f.id">
                     <tr>
-                        <td class="px-6 py-4 text-sm font-mono text-gray-900 dark:text-white" x-text="f.path"></td>
-                        <td class="px-6 py-4 text-sm text-gray-500 dark:text-gray-400" x-text="f.file_policy"></td>
-                        <td class="px-6 py-4">
-                            <span :class="f.is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'"
-                                  class="px-2 py-1 rounded-full text-xs font-medium"
-                                  x-text="f.is_active ? 'Active' : 'Paused'"></span>
-                        </td>
-                        <td class="px-6 py-4 text-right space-x-2">
-                            <span x-show="rescanState[f.id]?.msg" x-text="rescanState[f.id]?.msg"
-                                  :class="rescanState[f.id]?.msg?.startsWith('Error') ? 'text-red-500' : 'text-green-600'"
-                                  class="text-xs mr-2"></span>
-                            <button @click="rescanState[f.id]?.scanning || rescan(f)"
-                                    :class="rescanState[f.id]?.scanning ? 'opacity-50 cursor-not-allowed' : 'hover:underline cursor-pointer'"
-                                    class="text-green-600 text-sm"
-                                    x-text="rescanState[f.id]?.scanning ? 'Scanning…' : 'Rescan'"></button>
-                            <button @click="toggle(f)" class="text-yellow-600 hover:underline text-sm"
-                                    x-text="f.is_active ? 'Pause' : 'Resume'"></button>
-                            <button @click="openEdit(f)" class="text-blue-600 hover:underline text-sm">Edit</button>
-                            <button @click="del(f)" class="text-red-600 hover:underline text-sm">Remove</button>
+                        <td class="path" x-text="f.path"></td>
+                        <td x-text="policyLabel(f.file_policy)"></td>
+                        <td><span class="stamp" :class="f.is_active ? 'ok' : 'wait'" x-text="f.is_active ? 'Watching' : 'Paused'"></span></td>
+                        <td class="actions">
+                            {% if not demo_mode %}
+                                <span class="row-actions" x-show="confirming !== f.id">
+                                    <button type="button" class="btn btn-quiet" @click="rescan(f)" :disabled="!!rescanState[f.id]?.scanning" x-text="rescanState[f.id]?.scanning ? 'Scanning…' : 'Rescan'"></button>
+                                    <button type="button" class="btn btn-quiet" @click="toggle(f)" x-text="f.is_active ? 'Pause' : 'Resume'"></button>
+                                    <button type="button" class="btn btn-quiet" @click="open(f)">Change</button>
+                                    <button type="button" class="x-btn danger-hover rm-trigger" @click="askDelete(f, $el.closest('td'))" :aria-label="'Stop watching ' + f.path + '…'" title="Stop watching"><svg aria-hidden="true"><use href="#ui-x"/></svg></button>
+                                </span>
+                                <span class="confirm-cell" x-show="confirming === f.id" x-cloak @keydown.escape.stop="keep($el.closest('td'))">
+                                    <span x-text="'Stop watching? ' + (ruleCount ? 'Its ' + ruleCount + ' routing rule' + (ruleCount === 1 ? ' is' : 's are') + ' removed too. ' : '') + 'Documents already read stay.'"></span>
+                                    <button type="button" class="btn btn-danger solid" @click="del(f)">Stop watching</button>
+                                    <button type="button" class="btn btn-quiet keep-btn" @click="keep($el.closest('td'))">Keep</button>
+                                </span>
+                            {% endif %}
                         </td>
                     </tr>
                 </template>
-                <tr x-show="folders.length === 0">
-                    <td colspan="4" class="px-6 py-8 text-center text-gray-500">No watch folders configured.</td>
-                </tr>
+                <tr class="empty-row" x-show="loaded && !folders.length"><td colspan="4">No folders yet. Add the folder your scanner saves to, and new scans arrive on their own.</td></tr>
             </tbody>
         </table>
-    </div>
-
-    <!-- Modal -->
-    <div x-cloak x-show="showModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
-        <div class="bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-lg shadow-xl">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-4"
-                x-text="editFolder ? 'Edit Watch Folder' : 'Add Watch Folder'"></h2>
-            <div class="space-y-4">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Path</label>
-                    <input x-model="form.path" type="text" :disabled="!!editFolder"
-                           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">File Patterns (comma-separated, blank = use defaults)</label>
-                    <input x-model="form.patterns" type="text" placeholder="*.pdf, *.png"
-                           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">File Policy</label>
-                    <select x-model="form.file_policy"
-                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                        <template x-for="p in policies" :key="p">
-                            <option :value="p" x-text="p"></option>
-                        </template>
-                    </select>
-                </div>
-                <div x-cloak x-show="form.file_policy === 'move_to_archive' || form.file_policy === 'copy_organized'">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Archive Path</label>
-                    <input x-model="form.archive_path" type="text"
-                           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <div class="flex items-center gap-3 mt-2" x-cloak x-show="editFolder">
-                        <button type="button" @click="testAccess()"
-                                :class="accessTesting ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-200 dark:hover:bg-gray-600'"
-                                class="px-3 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 transition-colors"
-                                x-text="accessTesting ? 'Testing…' : 'Test Access'"></button>
-                        <span x-cloak x-show="accessTest" x-text="accessTest?.msg"
-                              :class="accessTest?.ok ? 'text-green-600' : 'text-red-500'"
-                              class="text-xs"></span>
-                    </div>
-                </div>
-                <div x-cloak x-show="form.file_policy === 'rename_template'">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Rename Template</label>
-                    <input x-model="form.rename_template" type="text" placeholder="{date}-{title}{ext}"
-                           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
-                <div class="flex items-center gap-2">
-                    <input x-model="form.is_active" type="checkbox" id="is_active" class="rounded">
-                    <label for="is_active" class="text-sm text-gray-700 dark:text-gray-300">Active (start watching immediately)</label>
-                </div>
-            </div>
-            <div class="flex gap-3 mt-6">
-                <button @click="save()" :disabled="!form.path || loading"
-                        class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 transition-colors">
-                    <span x-show="!loading">Save</span>
-                    <span x-cloak x-show="loading">Saving…</span>
-                </button>
-                <button @click="showModal = false"
-                        class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 transition-colors">
-                    Cancel
-                </button>
-            </div>
-        </div>
     </div>
 </div>
 {% endblock %}

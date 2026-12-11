@@ -2,97 +2,74 @@
 {% block title %}Backup — Admin — MyMemex{% endblock %}
 
 {% block content %}
-<div x-data="{
+<div class="page-admin" x-data="{
     backups: [],
     total: 0,
+    loaded: false,
     running: false,
     page: 1,
+    get pages() { return Math.max(1, Math.ceil(this.total / 20)); },
     async load() {
-        const r = await fetch('/api/v1/admin/backup/history?page=' + this.page + '&per_page=20');
-        const d = await r.json();
-        this.backups = d.backups;
-        this.total = d.total;
+        const r = await fetch('/api/v1/admin/backup/history?page=' + this.page + '&per_page=20', {credentials: 'same-origin'});
+        if (r.ok) { const d = await r.json(); this.backups = d.backups; this.total = d.total; }
+        this.loaded = true;
     },
     async runNow() {
         if (this.running) return;
         this.running = true;
-        const r = await fetch('/api/v1/admin/backup/run', {method: 'POST'});
-        this.running = false;
-        if (r.ok) {
-            $dispatch('toast', {type: 'success', message: 'Backup started'});
-            await this.load();
-        } else {
-            const d = await r.json();
-            alert(d.detail || 'Backup failed');
+        try {
+            const r = await fetch('/api/v1/admin/backup/run', {method: 'POST', credentials: 'same-origin'});
+            if (r.ok) {
+                $dispatch('toast', {type: 'info', message: 'Backup started. It appears below when done.'});
+                await this.load();
+            } else {
+                const d = await r.json().catch(() => ({}));
+                $dispatch('toast', {type: 'error', message: d.detail || 'The backup could not start.'});
+            }
+        } catch (e) {
+            $dispatch('toast', {type: 'error', message: 'The server could not be reached.'});
         }
+        this.running = false;
     },
-    download(id) {
-        window.location.href = '/api/v1/admin/backup/' + id + '/download';
-    },
-    statusClass(s) {
-        return s === 'success' ? 'bg-green-100 text-green-800' :
-               s === 'failed' ? 'bg-red-100 text-red-800' :
-               'bg-yellow-100 text-yellow-800';
-    },
-    formatSize(bytes) {
+    size(bytes) {
         if (!bytes) return '—';
         const kb = bytes / 1024;
-        return kb < 1024 ? kb.toFixed(0) + ' KB' : (kb / 1024).toFixed(1) + ' MB';
-    }
+        return kb < 1024 ? Math.round(kb) + ' KB' : (kb / 1024).toLocaleString('de-DE', {maximumFractionDigits: 1}) + ' MB';
+    },
+    stamp(s) { return s === 'success' ? 'ok' : s === 'failed' ? '' : 'wait'; },
+    label(s) { return {success: 'Done', failed: 'Failed', running: 'Running', pending: 'Waiting'}[s] || s; }
 }" x-init="load()">
 
-    <div class="flex items-center justify-between mb-6">
-        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Backup</h1>
-        <button @click="runNow()" :disabled="running"
-                class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 text-sm transition-colors">
-            <span x-show="!running">Backup Now</span>
-            <span x-cloak x-show="running">Running…</span>
-        </button>
-    </div>
-
-    <div class="mb-4">
-        <a href="/ui/admin/settings" class="text-blue-600 text-sm hover:underline">
-            ↗ Configure backup schedule and destination in Settings → Backup
-        </a>
-    </div>
-
-    <div class="bg-white dark:bg-gray-800 shadow rounded-lg overflow-x-auto overscroll-x-contain">
-        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-            <h2 class="font-semibold text-gray-900 dark:text-white">Backup History</h2>
+    <header class="page-head with-actions">
+        <h1>Backup</h1>
+        <div class="head-actions">
+            {% if not demo_mode %}<button type="button" class="btn btn-primary" @click="runNow()" :disabled="running" x-text="running ? 'Backing up…' : 'Back up now'"></button>{% endif %}
         </div>
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-            <thead class="bg-gray-50 dark:bg-gray-900">
-                <tr>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Filename</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Size</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Created</th>
-                    <th class="px-6 py-3"></th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+    </header>
+    <p class="lede">Each backup is one <code>.tar.gz</code> with the database (every document's text, facts, tags and where its file lives), the meaning-search index and the settings. The scanned files themselves are not in it, so back up their folders as well. Schedule and destination are under <a href="/ui/admin/settings#backup">Settings → Backup</a>.</p>
+
+    <h2 class="cond-head section">Past backups</h2>
+    <div class="table-wrap">
+        <table class="data">
+            <thead><tr><th>File</th><th class="num">Size</th><th>State</th><th>Made</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
                 <template x-for="b in backups" :key="b.id">
                     <tr>
-                        <td class="px-6 py-4 text-sm font-mono text-gray-900 dark:text-white" x-text="b.filename"></td>
-                        <td class="px-6 py-4 text-sm text-gray-500 dark:text-gray-400" x-text="formatSize(b.size_bytes)"></td>
-                        <td class="px-6 py-4">
-                            <span :class="statusClass(b.status)"
-                                  class="px-2 py-1 rounded-full text-xs font-medium capitalize"
-                                  x-text="b.status"></span>
-                        </td>
-                        <td class="px-6 py-4 text-sm text-gray-500 dark:text-gray-400"
-                            x-text="fmtDateTime(b.created_at)"></td>
-                        <td class="px-6 py-4 text-right">
-                            <button x-show="b.status === 'success'" @click="download(b.id)"
-                                    class="text-blue-600 hover:underline text-sm">Download</button>
-                        </td>
+                        <td class="path" x-text="b.filename"></td>
+                        <td class="num" x-text="size(b.size_bytes)"></td>
+                        <td><span class="stamp" :class="stamp(b.status)" x-text="label(b.status)"></span></td>
+                        <td class="when" x-text="fmtDateTime(b.created_at)"></td>
+                        <td class="actions"><a class="btn btn-quiet" x-show="b.status === 'success'" :href="'/api/v1/admin/backup/' + b.id + '/download'">Download</a></td>
                     </tr>
                 </template>
-                <tr x-show="backups.length === 0">
-                    <td colspan="5" class="px-6 py-8 text-center text-gray-500">No backups yet.</td>
-                </tr>
+                <tr class="empty-row" x-show="loaded && !backups.length"><td colspan="5">No backups yet.{% if not demo_mode %} Make the first one now, then set a schedule.{% endif %}</td></tr>
             </tbody>
         </table>
+    </div>
+    <div class="pager-js" x-show="pages > 1">
+        <button type="button" class="btn" @click="page--; load()" :disabled="page <= 1">Newer</button>
+        <span x-text="'Page ' + page + ' of ' + pages"></span>
+        <button type="button" class="btn" @click="page++; load()" :disabled="page >= pages">Older</button>
     </div>
 </div>
 {% endblock %}

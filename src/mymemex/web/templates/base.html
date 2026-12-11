@@ -16,21 +16,29 @@
     <link rel="preload" href="/ui/static/fonts/barlow-600-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/ui/static/css/fonts.css">
     {# Tailwind still styles the pages that have not moved to the signage system yet. #}
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>tailwind.config = { darkMode: 'class' }</script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    <script src="/ui/static/js/htmx.min.js"></script>
     <script>
         // API returns naive UTC strings (no Z). Append Z so JS parses them as UTC.
         function fmtDateTime(ts) {
             if (!ts) return '—';
             const s = /Z$|[+-]\d{2}:\d{2}$/.test(ts) ? ts : ts + 'Z';
-            return new Date(s).toLocaleString();
+            return new Date(s).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'});
         }
         function fmtDate(ts) {
             if (!ts) return '—';
             const s = /Z$|[+-]\d{2}:\d{2}$/.test(ts) ? ts : ts + 'Z';
-            return new Date(s).toLocaleDateString();
+            return new Date(s).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: 'numeric'});
+        }
+        // Arrow keys / Home / End move between tabs (WAI-ARIA tabs pattern).
+        function tabKeys(e, ids, select) {
+            const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+            if (!keys.includes(e.key) || e.target.getAttribute('role') !== 'tab') return;
+            e.preventDefault();
+            const cur = ids.indexOf(e.target.id.replace(/^tab-/, ''));
+            const next = e.key === 'Home' ? 0 : e.key === 'End' ? ids.length - 1
+                : (cur + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length;
+            select(ids[next]);
+            document.getElementById('tab-' + ids[next])?.focus();
         }
         // "/" focuses search from anywhere (or opens the search page).
         document.addEventListener('keydown', (e) => {
@@ -42,7 +50,6 @@
             if (q) { q.focus(); q.select(); } else { window.location = '/ui/search'; }
         });
     </script>
-    <link rel="stylesheet" href="/ui/static/css/style.css">
     <link rel="stylesheet" href="/ui/static/css/signage.css">
 </head>
 {% set path = request.url.path %}
@@ -151,9 +158,11 @@
 </div>
 {% endif %}
 
+<div class="visually-hidden" role="status" aria-live="polite" x-text="toast && toast.type !== 'error' ? toast.message : ''"></div>
+<div class="visually-hidden" role="alert" aria-live="assertive" x-text="toast && toast.type === 'error' ? toast.message : ''"></div>
 <div x-cloak x-show="toast" x-transition.opacity.duration.150ms
      class="toast" :class="toast?.type === 'error' && 'error'"
-     role="status" aria-live="polite"
+     aria-hidden="true"
      x-text="toast?.message"
      @click="toast = null">
 </div>

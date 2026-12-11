@@ -1,235 +1,196 @@
 {% extends "base.html" %}
-{% block title %}Routing Rules — Admin — MyMemex{% endblock %}
+{% block title %}Routing rules — Admin — MyMemex{% endblock %}
 
 {% block content %}
-<div x-data="{
+<div class="page-admin" x-data="{
     folders: [],
+    loaded: false,
     selectedFolderId: null,
     rules: [],
-    showModal: false,
+    editing: false,
     editRule: null,
+    confirming: null,
+    confirmReroute: false,
     form: {name: '', directory_name: '', tags: '', match_mode: 'any', priority: 100, sub_levels: '', is_active: true},
     loading: false,
-
     async loadFolders() {
-        const r = await fetch('/api/v1/admin/watch-folders');
-        const d = await r.json();
-        this.folders = d.folders;
-        if (this.folders.length > 0 && !this.selectedFolderId) {
+        const r = await fetch('/api/v1/admin/watch-folders', {credentials: 'same-origin'});
+        if (r.ok) this.folders = (await r.json()).folders;
+        this.loaded = true;
+        if (this.folders.length && !this.selectedFolderId) {
             this.selectedFolderId = this.folders[0].id;
             await this.loadRules();
         }
     },
     async loadRules() {
         if (!this.selectedFolderId) { this.rules = []; return; }
-        const r = await fetch('/api/v1/admin/routing-rules?watch_directory_id=' + this.selectedFolderId);
-        const d = await r.json();
-        this.rules = d.rules;
+        const r = await fetch('/api/v1/admin/routing-rules?watch_directory_id=' + this.selectedFolderId, {credentials: 'same-origin'});
+        if (r.ok) this.rules = (await r.json()).rules;
     },
-    async selectFolder(id) {
-        this.selectedFolderId = id;
-        await this.loadRules();
-    },
-    openAdd() {
-        this.editRule = null;
-        this.form = {name: '', directory_name: '', tags: '', match_mode: 'any', priority: 100, sub_levels: '', is_active: true};
-        this.showModal = true;
-    },
-    openEdit(r) {
-        this.editRule = r;
-        this.form = {
-            name: r.name,
-            directory_name: r.directory_name,
-            tags: r.tags.join(', '),
-            match_mode: r.match_mode,
-            priority: r.priority,
-            sub_levels: r.sub_levels.join(', '),
-            is_active: r.is_active
-        };
-        this.showModal = true;
+    open(rule) {
+        this.editRule = rule || null;
+        this.form = rule ? {
+            name: rule.name, directory_name: rule.directory_name, tags: rule.tags.join(', '), match_mode: rule.match_mode,
+            priority: rule.priority, sub_levels: rule.sub_levels.join(', '), is_active: rule.is_active
+        } : {name: '', directory_name: '', tags: '', match_mode: 'any', priority: 100, sub_levels: '', is_active: true};
+        this.editing = true;
+        $nextTick(() => { $refs.editor.scrollIntoView({block: 'nearest'}); $refs.name.focus(); });
     },
     async save() {
         this.loading = true;
-        const tags = this.form.tags.split(',').map(t => t.trim()).filter(Boolean);
-        const sub_levels = this.form.sub_levels.split(',').map(s => s.trim()).filter(Boolean);
         const body = {
             watch_directory_id: this.selectedFolderId,
             name: this.form.name,
             directory_name: this.form.directory_name,
-            tags,
+            tags: this.form.tags.split(',').map(t => t.trim()).filter(Boolean),
             match_mode: this.form.match_mode,
             priority: parseInt(this.form.priority) || 100,
-            sub_levels,
+            sub_levels: this.form.sub_levels.split(',').map(s => s.trim()).filter(Boolean),
             is_active: this.form.is_active
         };
-        let r;
-        if (this.editRule) {
-            r = await fetch('/api/v1/admin/routing-rules/' + this.editRule.id, {
-                method: 'PATCH',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify(body)
-            });
-        } else {
-            r = await fetch('/api/v1/admin/routing-rules', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify(body)
-            });
+        const url = '/api/v1/admin/routing-rules' + (this.editRule ? '/' + this.editRule.id : '');
+        try {
+            const r = await fetch(url, {method: this.editRule ? 'PATCH' : 'POST', credentials: 'same-origin',
+                headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+            if (r.ok) {
+                $dispatch('toast', {type: 'info', message: 'Saved the rule “' + body.name + '”.'});
+                this.editing = false;
+                await this.loadRules();
+            } else {
+                let d = null; try { d = await r.json(); } catch {}
+                $dispatch('toast', {type: 'error', message: (d && typeof d.detail === 'string') ? d.detail : 'Could not save the rule (' + r.status + ').'});
+            }
+        } catch (e) {
+            $dispatch('toast', {type: 'error', message: 'The server could not be reached.'});
         }
         this.loading = false;
-        if (r.ok) {
-            this.showModal = false;
-            await this.loadRules();
-        } else {
-            const d = await r.json();
-            alert(d.detail || 'Error saving rule');
-        }
     },
+    ask(id, td) { this.confirming = id; $nextTick(() => td.querySelector('.keep-btn').focus()); },
+    keep(td) { this.confirming = null; $nextTick(() => td.querySelector('.rm-trigger').focus()); },
     async del(rule) {
-        if (!confirm('Delete routing rule \'' + rule.name + '\'?')) return;
-        await fetch('/api/v1/admin/routing-rules/' + rule.id, {method: 'DELETE'});
+        const r = await fetch('/api/v1/admin/routing-rules/' + rule.id, {method: 'DELETE', credentials: 'same-origin'});
+        this.confirming = null;
+        $dispatch('toast', r.ok ? {type: 'info', message: 'Removed the rule “' + rule.name + '”. Files already sorted stay where they are.'} : {type: 'error', message: 'Could not remove the rule.'});
         await this.loadRules();
     },
     async rerouteAll() {
-        if (!this.selectedFolderId) return;
-        const r = await fetch('/api/v1/admin/routing-rules/reroute-all/' + this.selectedFolderId, {method: 'POST'});
-        const d = await r.json();
-        alert('Re-route queued: ' + d.enqueued + ' of ' + d.total_documents + ' document(s) enqueued.');
+        this.confirmReroute = false;
+        try {
+            const r = await fetch('/api/v1/admin/routing-rules/reroute-all/' + this.selectedFolderId, {method: 'POST', credentials: 'same-origin'});
+            const d = await r.json();
+            $dispatch('toast', r.ok
+                ? {type: 'info', message: 'Sorting ' + d.enqueued + ' of ' + d.total_documents + ' documents again.'}
+                : {type: 'error', message: d.detail || 'Could not start re-sorting.'});
+        } catch (e) {
+            $dispatch('toast', {type: 'error', message: 'The server could not be reached.'});
+        }
     }
-}" x-init="loadFolders()">
+}" x-init="loadFolders()" @keydown.escape="editing && (editing = false)">
 
-    <div class="flex items-center justify-between mb-6">
-        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Routing Rules</h1>
-        <div class="flex items-center gap-3">
-            <button @click="rerouteAll()"
-                    :disabled="!selectedFolderId"
-                    class="px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-sm transition-colors disabled:opacity-40">
-                Re-route All
-            </button>
-            <button @click="openAdd()"
-                    :disabled="!selectedFolderId"
-                    class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-sm transition-colors disabled:opacity-40">
-                + Add Rule
-            </button>
+    <header class="page-head with-actions">
+        <h1>Routing rules</h1>
+        {% if not demo_mode %}
+        <div class="head-actions" x-show="selectedFolderId">
+                <span class="head-actions" x-show="!confirmReroute">
+                    <button type="button" class="btn" x-ref="rerouteBtn" @click="confirmReroute = true; $nextTick(() => $refs.rerouteCancel.focus())">Sort all again…</button>
+                    <button type="button" class="btn btn-primary" @click="open()">Add a rule</button>
+                </span>
+                <span class="head-actions" x-show="confirmReroute" x-cloak @keydown.escape.stop="confirmReroute = false; $nextTick(() => $refs.rerouteBtn.focus())">
+                    <span>Move every document of this folder by the current rules?</span>
+                    <button type="button" class="btn btn-primary" @click="rerouteAll()">Sort again</button>
+                    <button type="button" class="btn btn-quiet" x-ref="rerouteCancel" @click="confirmReroute = false; $nextTick(() => $refs.rerouteBtn.focus())">Cancel</button>
+                </span>
         </div>
-    </div>
+        {% endif %}
+    </header>
+    <p class="lede">Rules decide which archive subfolder a document is filed into, by its tags. The first matching rule (lowest number) wins.</p>
 
-    <!-- Watch directory selector -->
-    <div class="mb-4">
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Watch Directory</label>
-        <select x-model="selectedFolderId" @change="loadRules()"
-                class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
-            <template x-for="f in folders" :key="f.id">
-                <option :value="f.id" x-text="f.path"></option>
-            </template>
+    <div class="inline-filter" x-show="folders.length">
+        <label for="rr-folder">Rules for</label>
+        <select id="rr-folder" class="code" x-model.number="selectedFolderId" @change="editing = false; loadRules()">
+            <template x-for="f in folders" :key="f.id"><option :value="f.id" x-text="f.path" :selected="f.id === selectedFolderId"></option></template>
         </select>
-        <p x-show="folders.length === 0" class="mt-2 text-sm text-gray-500">No watch folders configured yet.</p>
     </div>
+    <p class="notice" x-show="loaded && !folders.length" x-cloak>
+        <span class="grow">Rules belong to a watch folder. <a href="/ui/admin/watch-folders">Add a watch folder</a> first.</span>
+    </p>
 
-    <!-- Rules table -->
-    <div class="bg-white dark:bg-gray-800 shadow rounded-lg overflow-x-auto overscroll-x-contain">
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-            <thead class="bg-gray-50 dark:bg-gray-900">
-                <tr>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Priority</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Destination</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tags</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Match</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Sub-levels</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Active</th>
-                    <th class="px-4 py-3"></th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+    <section class="editor" x-ref="editor" x-show="editing" x-cloak aria-labelledby="rule-head">
+        <form class="form" @submit.prevent="save()">
+            <h2 id="rule-head" x-text="editRule ? 'Change “' + editRule.name + '”' : 'New rule'"></h2>
+            <div class="field-row">
+                <div class="field">
+                    <label for="rr-name">Name</label>
+                    <input id="rr-name" x-ref="name" x-model="form.name" type="text" placeholder="e.g. Steuer">
+                </div>
+                <div class="field">
+                    <label for="rr-prio">Order</label>
+                    <input id="rr-prio" class="narrow" x-model="form.priority" type="number" min="1" max="9999">
+                    <p class="help">Lower runs first.</p>
+                </div>
+            </div>
+            <div class="field">
+                <label for="rr-dir">File into subfolder</label>
+                <input id="rr-dir" class="code" x-model="form.directory_name" type="text" placeholder="steuer">
+                <p class="help">Inside the watch folder's archive folder.</p>
+            </div>
+            <div class="field">
+                <label for="rr-tags">When a document has the tags</label>
+                <input id="rr-tags" class="code" x-model="form.tags" type="text" placeholder="category:tax_return, financial">
+            </div>
+            <div class="field">
+                <label for="rr-mode">Match</label>
+                <select id="rr-mode" x-model="form.match_mode">
+                    <option value="any">Any one of these tags</option>
+                    <option value="all">All of these tags</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="rr-sub">Then sort into</label>
+                <input id="rr-sub" class="code" x-model="form.sub_levels" type="text" placeholder="{year}, {category}">
+                <p class="help">Comma-separated folder levels. Available: <code>{year}</code> <code>{month}</code> <code>{day}</code> <code>{date}</code> <code>{category}</code> <code>{title}</code> <code>{original_name}</code> <code>{ext}</code> <code>{hash}</code> <code>{tag:prefix}</code></p>
+            </div>
+            <label class="check"><input type="checkbox" x-model="form.is_active"><span>Use this rule</span></label>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary" :disabled="!form.name || !form.directory_name || loading" x-text="loading ? 'Saving…' : (editRule ? 'Save changes' : 'Add rule')"></button>
+                <button type="button" class="btn btn-quiet" @click="editing = false">Cancel</button>
+            </div>
+        </form>
+    </section>
+
+    <div class="table-wrap" x-show="folders.length">
+        <table class="data">
+            <thead><tr><th class="num">Order</th><th>Name</th><th>Files into</th><th>When tagged</th><th>Then by</th><th>State</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
                 <template x-for="r in rules" :key="r.id">
                     <tr>
-                        <td class="px-4 py-3 text-sm text-gray-900 dark:text-white" x-text="r.priority"></td>
-                        <td class="px-4 py-3 text-sm font-medium text-gray-900 dark:text-white" x-text="r.name"></td>
-                        <td class="px-4 py-3 text-sm font-mono text-gray-700 dark:text-gray-300" x-text="r.directory_name"></td>
-                        <td class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
-                            <template x-for="tag in r.tags" :key="tag">
-                                <span class="inline-block bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 text-xs px-2 py-0.5 rounded-full mr-1" x-text="tag"></span>
-                            </template>
+                        <td class="num" x-text="r.priority"></td>
+                        <td class="strong" x-text="r.name"></td>
+                        <td class="path" x-text="r.directory_name"></td>
+                        <td>
+                            <span class="muted" x-text="r.match_mode === 'all' ? 'all of ' : 'any of '"></span>
+                            <template x-for="tag in r.tags" :key="tag"><span class="tag-chip" x-text="tag"></span></template>
                         </td>
-                        <td class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400" x-text="r.match_mode"></td>
-                        <td class="px-4 py-3 text-sm font-mono text-gray-500 dark:text-gray-400" x-text="r.sub_levels.join(' / ')"></td>
-                        <td class="px-4 py-3">
-                            <span :class="r.is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'"
-                                  class="px-2 py-1 rounded-full text-xs font-medium"
-                                  x-text="r.is_active ? 'Yes' : 'No'"></span>
-                        </td>
-                        <td class="px-4 py-3 text-right space-x-2">
-                            <button @click="openEdit(r)" class="text-blue-600 hover:underline text-sm">Edit</button>
-                            <button @click="del(r)" class="text-red-600 hover:underline text-sm">Delete</button>
+                        <td class="path" x-text="r.sub_levels.join(' / ') || '—'"></td>
+                        <td><span class="stamp" :class="r.is_active ? 'ok' : 'wait'" x-text="r.is_active ? 'On' : 'Off'"></span></td>
+                        <td class="actions">
+                            {% if not demo_mode %}
+                                <span class="row-actions" x-show="confirming !== r.id">
+                                    <button type="button" class="btn btn-quiet" @click="open(r)">Change</button>
+                                    <button type="button" class="x-btn danger-hover rm-trigger" @click="ask(r.id, $el.closest('td'))" :aria-label="'Remove rule ' + r.name + '…'" title="Remove rule"><svg aria-hidden="true"><use href="#ui-x"/></svg></button>
+                                </span>
+                                <span class="confirm-cell" x-show="confirming === r.id" x-cloak @keydown.escape.stop="keep($el.closest('td'))">
+                                    <span>Remove this rule?</span>
+                                    <button type="button" class="btn btn-danger solid" @click="del(r)">Remove</button>
+                                    <button type="button" class="btn btn-quiet keep-btn" @click="keep($el.closest('td'))">Keep</button>
+                                </span>
+                            {% endif %}
                         </td>
                     </tr>
                 </template>
-                <tr x-show="rules.length === 0">
-                    <td colspan="8" class="px-6 py-8 text-center text-gray-500">No routing rules configured for this watch directory.</td>
-                </tr>
+                <tr class="empty-row" x-show="!rules.length"><td colspan="7">No rules for this folder yet, so documents stay in the archive folder itself.</td></tr>
             </tbody>
         </table>
-    </div>
-
-    <!-- Modal -->
-    <div x-cloak x-show="showModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
-        <div class="bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-lg shadow-xl">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-4"
-                x-text="editRule ? 'Edit Routing Rule' : 'Add Routing Rule'"></h2>
-            <div class="space-y-4">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Rule Name</label>
-                    <input x-model="form.name" type="text" placeholder="e.g. Tax Returns"
-                           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Destination Folder Name</label>
-                    <input x-model="form.directory_name" type="text" placeholder="e.g. tax"
-                           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <p class="mt-1 text-xs text-gray-500">Subfolder under the watch directory's archive path.</p>
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tags (comma-separated)</label>
-                    <input x-model="form.tags" type="text" placeholder="e.g. category:tax_return, financial"
-                           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Match Mode</label>
-                    <select x-model="form.match_mode"
-                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                        <option value="any">any — match if document has at least one of the tags</option>
-                        <option value="all">all — match only if document has all the tags</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Priority (lower = higher priority)</label>
-                    <input x-model="form.priority" type="number" min="1" max="9999"
-                           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Sub-levels (comma-separated templates)</label>
-                    <input x-model="form.sub_levels" type="text" placeholder="e.g. {year}, {category}"
-                           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <p class="mt-1 text-xs text-gray-500">Available: {year}, {month}, {day}, {date}, {category}, {title}, {original_name}, {ext}, {hash}, {tag:prefix}</p>
-                </div>
-                <div class="flex items-center gap-2">
-                    <input x-model="form.is_active" type="checkbox" id="rule_is_active" class="rounded">
-                    <label for="rule_is_active" class="text-sm text-gray-700 dark:text-gray-300">Active</label>
-                </div>
-            </div>
-            <div class="flex gap-3 mt-6">
-                <button @click="save()" :disabled="!form.name || !form.directory_name || loading"
-                        class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 transition-colors">
-                    <span x-show="!loading">Save</span>
-                    <span x-cloak x-show="loading">Saving…</span>
-                </button>
-                <button @click="showModal = false"
-                        class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 transition-colors">
-                    Cancel
-                </button>
-            </div>
-        </div>
     </div>
 </div>
 {% endblock %}

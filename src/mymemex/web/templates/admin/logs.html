@@ -2,169 +2,115 @@
 {% block title %}Logs — Admin — MyMemex{% endblock %}
 
 {% block content %}
-<div x-data="{
-    tab: 'file-ops',
-    fileOps: [],
-    sysLogs: [],
-    fo_total: 0,
-    sl_total: 0,
-    sl_level: '',
-    sl_component: '',
-    fo_status: '',
-    fo_page: 1,
-    fo_per_page: 50,
-    sl_page: 1,
-    sl_per_page: 100,
+<div class="page-admin" x-data="{
+    tab: 'system',
+    fileOps: [], sysLogs: [],
+    fo_total: 0, sl_total: 0,
+    fo_loaded: false, sl_loaded: false,
+    sl_level: '', sl_component: '', fo_status: '',
+    fo_page: 1, fo_per_page: 50,
+    sl_page: 1, sl_per_page: 100,
+    componentTimer: null,
     get fo_total_pages() { return Math.max(1, Math.ceil(this.fo_total / this.fo_per_page)); },
     get sl_total_pages() { return Math.max(1, Math.ceil(this.sl_total / this.sl_per_page)); },
     async loadFileOps() {
         let url = '/api/v1/admin/logs/file-ops?page=' + this.fo_page + '&per_page=' + this.fo_per_page;
         if (this.fo_status) url += '&status=' + this.fo_status;
-        const r = await fetch(url);
-        const d = await r.json();
-        this.fileOps = d.entries;
-        this.fo_total = d.total;
+        const r = await fetch(url, {credentials: 'same-origin'});
+        if (r.ok) { const d = await r.json(); this.fileOps = d.entries; this.fo_total = d.total; }
+        this.fo_loaded = true;
     },
     async loadSysLogs() {
         let url = '/api/v1/admin/logs/system?page=' + this.sl_page + '&per_page=' + this.sl_per_page;
         if (this.sl_level) url += '&level=' + this.sl_level;
-        if (this.sl_component) url += '&component=' + this.sl_component;
-        const r = await fetch(url);
-        const d = await r.json();
-        this.sysLogs = d.entries;
-        this.sl_total = d.total;
+        if (this.sl_component) url += '&component=' + encodeURIComponent(this.sl_component);
+        const r = await fetch(url, {credentials: 'same-origin'});
+        if (r.ok) { const d = await r.json(); this.sysLogs = d.entries; this.sl_total = d.total; }
+        this.sl_loaded = true;
     },
     foFilterChange() { this.fo_page = 1; this.loadFileOps(); },
     slFilterChange() { this.sl_page = 1; this.loadSysLogs(); },
-    levelClass(l) {
-        const m = {error: 'bg-red-100 text-red-800', warning: 'bg-yellow-100 text-yellow-800',
-                   info: 'bg-blue-100 text-blue-800', debug: 'bg-gray-100 text-gray-600'};
-        return m[l] || 'bg-gray-100 text-gray-600';
-    }
+    componentInput() { clearTimeout(this.componentTimer); this.componentTimer = setTimeout(() => this.slFilterChange(), 300); },
+    levelStamp(l) { return {error: '', warning: 'wait', info: 'ok', debug: 'wait'}[l] ?? 'wait'; },
+    op(o) { return (o || '').replace(/_/g, ' '); }
 }" x-init="loadFileOps(); loadSysLogs()">
 
-    <h1 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Logs</h1>
+    <header class="page-head"><h1>Logs</h1></header>
 
-    <!-- Tabs -->
-    <div class="border-b border-gray-200 dark:border-gray-700 mb-6">
-        <nav class="flex space-x-4">
-            <button @click="tab = 'file-ops'"
-                    :class="tab === 'file-ops' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500'"
-                    class="pb-2 px-1 border-b-2 text-sm font-medium transition-colors">
-                File Operations
-            </button>
-            <button @click="tab = 'system'"
-                    :class="tab === 'system' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500'"
-                    class="pb-2 px-1 border-b-2 text-sm font-medium transition-colors">
-                System Log
-            </button>
-        </nav>
+    <div class="tabs" role="tablist" aria-label="Log" @keydown="tabKeys($event, ['system', 'file-ops'], v => tab = v)">
+        <button type="button" role="tab" id="tab-system" aria-controls="panel-system" :aria-selected="tab === 'system'" :tabindex="tab === 'system' ? 0 : -1" @click="tab = 'system'">System</button>
+        <button type="button" role="tab" id="tab-file-ops" aria-controls="panel-files" :aria-selected="tab === 'file-ops'" :tabindex="tab === 'file-ops' ? 0 : -1" @click="tab = 'file-ops'">File moves</button>
     </div>
 
-    <!-- File Ops Tab -->
-    <div x-show="tab === 'file-ops'">
-        <div class="flex items-center gap-3 mb-4">
-            <select x-model="fo_status" @change="foFilterChange()"
-                    class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="">All statuses</option>
-                <option value="success">Success</option>
-                <option value="failed">Failed</option>
-            </select>
-            <span class="text-sm text-gray-500" x-text="fo_total + ' entries'"></span>
-        </div>
-        <div class="bg-white dark:bg-gray-800 shadow rounded-lg overflow-x-auto overscroll-x-contain">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
-                <thead class="bg-gray-50 dark:bg-gray-900">
-                    <tr>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Operation</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Source</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Destination</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Time</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-                    <template x-for="e in fileOps" :key="e.id">
-                        <tr>
-                            <td class="px-4 py-3 font-mono text-gray-700 dark:text-gray-300" x-text="e.operation"></td>
-                            <td class="px-4 py-3 text-gray-600 dark:text-gray-400 truncate max-w-xs" x-text="e.source_path" :title="e.source_path"></td>
-                            <td class="px-4 py-3 text-gray-600 dark:text-gray-400 truncate max-w-xs" x-text="e.destination_path || '—'" :title="e.destination_path"></td>
-                            <td class="px-4 py-3">
-                                <span :class="e.status === 'success' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'"
-                                      class="px-2 py-0.5 rounded-full text-xs font-medium" x-text="e.status"></span>
-                            </td>
-                            <td class="px-4 py-3 text-gray-500" x-text="fmtDateTime(e.created_at)"></td>
-                        </tr>
-                    </template>
-                    <tr x-show="fileOps.length === 0">
-                        <td colspan="5" class="px-6 py-8 text-center text-gray-500">No file operations logged.</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-        <div x-show="fo_total_pages > 1" class="flex justify-between items-center mt-4">
-            <span class="text-sm text-gray-600 dark:text-gray-400" x-text="'Page ' + fo_page + ' of ' + fo_total_pages"></span>
-            <div class="flex space-x-2">
-                <button @click="fo_page--; loadFileOps()" :disabled="fo_page <= 1"
-                        class="px-3 py-1 text-sm border dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 disabled:opacity-40">Previous</button>
-                <button @click="fo_page++; loadFileOps()" :disabled="fo_page >= fo_total_pages"
-                        class="px-3 py-1 text-sm border dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 disabled:opacity-40">Next</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- System Log Tab -->
-    <div x-cloak x-show="tab === 'system'">
-        <div class="flex items-center gap-3 mb-4">
-            <select x-model="sl_level" @change="slFilterChange()"
-                    class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="">All levels</option>
-                <option value="debug">Debug</option>
+    <section x-show="tab === 'system'" role="tabpanel" id="panel-system" aria-labelledby="tab-system">
+        <div class="inline-filter">
+            <label for="sl-level">Show</label>
+            <select id="sl-level" x-model="sl_level" @change="slFilterChange()">
+                <option value="">Everything</option>
+                <option value="error">Errors</option>
+                <option value="warning">Warnings</option>
                 <option value="info">Info</option>
-                <option value="warning">Warning</option>
-                <option value="error">Error</option>
+                <option value="debug">Debug</option>
             </select>
-            <input x-model="sl_component" @input="slFilterChange()" type="text" placeholder="Filter component…"
-                   class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-            <span class="text-sm text-gray-500" x-text="sl_total + ' entries'"></span>
+            <label for="sl-comp" class="visually-hidden">Part of the app</label>
+            <input id="sl-comp" class="code" x-model="sl_component" @input="componentInput()" type="text" placeholder="Part of the app, e.g. ocr">
+            <span class="count" x-text="sl_total + (sl_total === 1 ? ' entry' : ' entries')"></span>
         </div>
-        <div class="bg-white dark:bg-gray-800 shadow rounded-lg overflow-x-auto overscroll-x-contain">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
-                <thead class="bg-gray-50 dark:bg-gray-900">
-                    <tr>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Level</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Component</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Message</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Time</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+        <div class="table-wrap">
+            <table class="data">
+                <thead><tr><th>Level</th><th>Part</th><th>Message</th><th>Time</th></tr></thead>
+                <tbody>
                     <template x-for="e in sysLogs" :key="e.id">
                         <tr>
-                            <td class="px-4 py-3">
-                                <span :class="levelClass(e.level)"
-                                      class="px-2 py-0.5 rounded-full text-xs font-medium uppercase" x-text="e.level"></span>
-                            </td>
-                            <td class="px-4 py-3 font-mono text-gray-600 dark:text-gray-400" x-text="e.component"></td>
-                            <td class="px-4 py-3 text-gray-700 dark:text-gray-300" x-text="e.message"></td>
-                            <td class="px-4 py-3 text-gray-500" x-text="fmtDateTime(e.created_at)"></td>
+                            <td><span class="stamp" :class="levelStamp(e.level)" x-text="e.level"></span></td>
+                            <td class="path" style="min-width: 8rem" x-text="e.component"></td>
+                            <td class="msg" x-text="e.message"></td>
+                            <td class="when" x-text="fmtDateTime(e.created_at)"></td>
                         </tr>
                     </template>
-                    <tr x-show="sysLogs.length === 0">
-                        <td colspan="4" class="px-6 py-8 text-center text-gray-500">No system logs.</td>
-                    </tr>
+                    <tr class="empty-row" x-show="sl_loaded && !sysLogs.length"><td colspan="4">Nothing logged for this filter.</td></tr>
                 </tbody>
             </table>
         </div>
-        <div x-show="sl_total_pages > 1" class="flex justify-between items-center mt-4">
-            <span class="text-sm text-gray-600 dark:text-gray-400" x-text="'Page ' + sl_page + ' of ' + sl_total_pages"></span>
-            <div class="flex space-x-2">
-                <button @click="sl_page--; loadSysLogs()" :disabled="sl_page <= 1"
-                        class="px-3 py-1 text-sm border dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 disabled:opacity-40">Previous</button>
-                <button @click="sl_page++; loadSysLogs()" :disabled="sl_page >= sl_total_pages"
-                        class="px-3 py-1 text-sm border dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 disabled:opacity-40">Next</button>
-            </div>
+        <div class="pager-js" x-show="sl_total_pages > 1">
+            <button type="button" class="btn" @click="sl_page--; loadSysLogs()" :disabled="sl_page <= 1">Newer</button>
+            <span x-text="'Page ' + sl_page + ' of ' + sl_total_pages"></span>
+            <button type="button" class="btn" @click="sl_page++; loadSysLogs()" :disabled="sl_page >= sl_total_pages">Older</button>
         </div>
-    </div>
+    </section>
+
+    <section x-cloak x-show="tab === 'file-ops'" role="tabpanel" id="panel-files" aria-labelledby="tab-file-ops">
+        <div class="inline-filter">
+            <label for="fo-status">Show</label>
+            <select id="fo-status" x-model="fo_status" @change="foFilterChange()">
+                <option value="">All moves</option>
+                <option value="success">Done</option>
+                <option value="failed">Failed</option>
+            </select>
+            <span class="count" x-text="fo_total + (fo_total === 1 ? ' entry' : ' entries')"></span>
+        </div>
+        <div class="table-wrap">
+            <table class="data">
+                <thead><tr><th>What</th><th>From</th><th>To</th><th>State</th><th>Time</th></tr></thead>
+                <tbody>
+                    <template x-for="e in fileOps" :key="e.id">
+                        <tr>
+                            <td x-text="op(e.operation)"></td>
+                            <td class="path" x-text="e.source_path"></td>
+                            <td class="path" x-text="e.destination_path || '—'"></td>
+                            <td><span class="stamp" :class="e.status === 'success' ? 'ok' : ''" x-text="e.status === 'success' ? 'Done' : 'Failed'"></span></td>
+                            <td class="when" x-text="fmtDateTime(e.created_at)"></td>
+                        </tr>
+                    </template>
+                    <tr class="empty-row" x-show="fo_loaded && !fileOps.length"><td colspan="5">No files moved, renamed or copied yet.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="pager-js" x-show="fo_total_pages > 1">
+            <button type="button" class="btn" @click="fo_page--; loadFileOps()" :disabled="fo_page <= 1">Newer</button>
+            <span x-text="'Page ' + fo_page + ' of ' + fo_total_pages"></span>
+            <button type="button" class="btn" @click="fo_page++; loadFileOps()" :disabled="fo_page >= fo_total_pages">Older</button>
+        </div>
+    </section>
 </div>
 {% endblock %}

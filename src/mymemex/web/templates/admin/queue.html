@@ -2,82 +2,61 @@
 {% block title %}Queue — Admin — MyMemex{% endblock %}
 
 {% block content %}
+<div class="page-admin">
+<header class="page-head">
+    <h1>Queue</h1>
+</header>
 
-<!-- Processing Engine Status Card -->
 <div x-data="{
     engine: {paused: false, paused_until: null, paused_at: null, ai_tasks_pending: 0},
-    dropdownOpen: false,
+    choosing: false,
     async loadEngine() {
-        const r = await fetch('/api/v1/admin/processing/status');
+        const r = await fetch('/api/v1/admin/processing/status', {credentials: 'same-origin'});
         if (r.ok) this.engine = await r.json();
     },
     async pause(minutes) {
-        this.dropdownOpen = false;
-        const body = minutes ? {minutes} : {};
-        await fetch('/api/v1/admin/processing/pause', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(body)
-        });
+        this.choosing = false;
+        await fetch('/api/v1/admin/processing/pause', {method: 'POST', credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json'}, body: JSON.stringify(minutes ? {minutes} : {})});
         await this.loadEngine();
+        $nextTick(() => $refs.resumeBtn?.focus());
     },
     async resume() {
-        await fetch('/api/v1/admin/processing/resume', {method: 'POST'});
+        await fetch('/api/v1/admin/processing/resume', {method: 'POST', credentials: 'same-origin'});
         await this.loadEngine();
+        $nextTick(() => $refs.pauseBtn?.focus());
     },
     timeRemaining() {
-        if (!this.engine.paused_until) return 'until resumed';
+        if (!this.engine.paused_until) return 'until you resume it';
         const ms = new Date(this.engine.paused_until) - new Date();
-        if (ms <= 0) return 'expiring\u2026';
-        const m = Math.floor(ms / 60000);
-        const h = Math.floor(m / 60);
-        if (h >= 1) return h + 'h ' + (m % 60) + 'm';
-        return m + 'm';
+        if (ms <= 0) return 'ending now';
+        const m = Math.floor(ms / 60000), h = Math.floor(m / 60);
+        return 'for another ' + (h >= 1 ? h + ' h ' + (m % 60) + ' min' : m + ' min');
     }
-}" x-init="loadEngine()" class="mb-6">
-
-    <!-- Active state -->
-    <div x-show="!engine.paused" class="flex items-center justify-between bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-3 shadow-sm">
-        <div class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-            <span class="inline-block w-2 h-2 rounded-full bg-green-500"></span>
-            <span>AI processing active</span>
-        </div>
-        <div class="relative">
-            <button @click="dropdownOpen = !dropdownOpen"
-                    class="flex items-center gap-1 px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300">
-                Pause
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                </svg>
-            </button>
-            <div x-cloak x-show="dropdownOpen" @click.outside="dropdownOpen = false"
-                 class="absolute right-0 mt-1 w-40 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-md shadow-lg z-10 py-1">
-                <button @click="pause(15)"  class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300">15 minutes</button>
-                <button @click="pause(60)"  class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300">1 hour</button>
-                <button @click="pause(240)" class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300">4 hours</button>
-                <button @click="pause(480)" class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300">8 hours</button>
-                <div class="border-t border-gray-200 dark:border-gray-600 my-1"></div>
-                <button @click="pause(null)" class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300">Until resumed</button>
-            </div>
-        </div>
+}" x-init="loadEngine()">
+    <div class="notice" x-show="!engine.paused">
+        <span class="grow"><span class="live-dot" aria-hidden="true"></span>AI processing is running: new documents are sorted and their facts read as they arrive.</span>
+        {% if not demo_mode %}
+        <button type="button" class="btn" x-ref="pauseBtn" x-show="!choosing" @click="choosing = true; $nextTick(() => $refs.p15.focus())">Pause AI processing…</button>
+        <span class="choice-row" x-show="choosing" x-cloak role="group" aria-label="Pause for" @keydown.escape="choosing = false; $nextTick(() => $refs.pauseBtn.focus())">
+            <span>Pause for</span>
+            <button type="button" class="btn" x-ref="p15" @click="pause(15)">15 min</button>
+            <button type="button" class="btn" @click="pause(60)">1 hour</button>
+            <button type="button" class="btn" @click="pause(240)">4 hours</button>
+            <button type="button" class="btn" @click="pause(480)">8 hours</button>
+            <button type="button" class="btn" @click="pause(null)">Until resumed</button>
+            <button type="button" class="btn btn-quiet" @click="choosing = false; $nextTick(() => $refs.pauseBtn.focus())">Cancel</button>
+        </span>
+        {% endif %}
     </div>
-
-    <!-- Paused state -->
-    <div x-cloak x-show="engine.paused" class="flex items-center justify-between bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-700 rounded-lg px-4 py-3 shadow-sm">
-        <div class="flex items-center gap-2 text-sm text-amber-800 dark:text-amber-300">
-            <span class="text-base">&#9646;&#9646;</span>
-            <span>
-                AI processing paused &middot;
-                <span x-text="timeRemaining()"></span>
-                <span x-show="engine.ai_tasks_pending > 0">
-                    (<span x-text="engine.ai_tasks_pending"></span> task<span x-show="engine.ai_tasks_pending !== 1">s</span> waiting)
-                </span>
-            </span>
-        </div>
-        <button @click="resume()"
-                class="px-3 py-1.5 text-sm border border-amber-400 dark:border-amber-600 rounded-md hover:bg-amber-100 dark:hover:bg-amber-800/40 transition-colors text-amber-800 dark:text-amber-300">
-            Resume
-        </button>
+    <div class="notice paused" x-show="engine.paused" x-cloak>
+        <span class="stamp wait" style="margin:0">Paused</span>
+        <span class="grow">
+            AI processing is paused <span x-text="timeRemaining()"></span>.
+            <span x-show="engine.ai_tasks_pending > 0" x-text="engine.ai_tasks_pending + (engine.ai_tasks_pending === 1 ? ' document is' : ' documents are') + ' waiting.'"></span>
+            New files are still stored and searchable by their text.
+        </span>
+        {% if not demo_mode %}<button type="button" class="btn btn-primary" x-ref="resumeBtn" @click="resume()">Resume now</button>{% endif %}
     </div>
 </div>
 
@@ -88,106 +67,131 @@
     page: 1,
     perPage: 50,
     loading: false,
+    loaded: false,
+    get pages() { return Math.max(1, Math.ceil(this.total / this.perPage)); },
     async load() {
         this.loading = true;
         let url = '/api/v1/admin/queue?page=' + this.page + '&per_page=' + this.perPage;
         if (this.statusFilter) url += '&status=' + this.statusFilter;
-        const r = await fetch(url);
-        const d = await r.json();
-        this.tasks = d.tasks;
-        this.total = d.total;
+        const r = await fetch(url, {credentials: 'same-origin'});
+        if (r.ok) { const d = await r.json(); this.tasks = d.tasks; this.total = d.total; }
         this.loading = false;
+        this.loaded = true;
     },
-    async cancel(id) {
-        if (!confirm('Cancel task ' + id + '?')) return;
-        const r = await fetch('/api/v1/admin/queue/' + id + '/cancel', {method: 'POST'});
-        if (r.ok) await this.load();
-        else { const d = await r.json(); alert(d.detail); }
+    async act(id, what) {
+        const r = await fetch('/api/v1/admin/queue/' + id + '/' + what, {method: 'POST', credentials: 'same-origin'});
+        if (!r.ok) { const d = await r.json().catch(() => ({})); $dispatch('toast', {type: 'error', message: d.detail || 'Could not change the task.'}); }
+        await this.load();
     },
-    async retry(id) {
-        const r = await fetch('/api/v1/admin/queue/' + id + '/retry', {method: 'POST'});
-        if (r.ok) await this.load();
-        else { const d = await r.json(); alert(d.detail); }
-    },
-    statusClass(s) {
-        const m = {pending: 'bg-yellow-100 text-yellow-800', running: 'bg-blue-100 text-blue-800',
-                   completed: 'bg-green-100 text-green-800', failed: 'bg-red-100 text-red-800',
-                   cancelled: 'bg-gray-100 text-gray-600'};
-        return m[s] || 'bg-gray-100 text-gray-600';
-    }
+    stamp(s) { return {pending: 'wait', running: 'wait', completed: 'ok', cancelled: 'wait'}[s] ?? ''; },
+    label(s) { return {pending: 'Waiting', running: 'Running', completed: 'Done', failed: 'Failed', cancelled: 'Cancelled'}[s] || s; },
+    kind(t) { return (t || '').replace(/_/g, ' '); }
 }" x-init="load()">
-
-    <div class="flex items-center justify-between mb-6">
-        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Task Queue</h1>
-        <div class="flex items-center gap-3">
-            <button @click="if(confirm('Reconcile all file paths against disk?\n\nThis will:\n• Find files recorded as missing from their expected path\n• Move files to archive if they should have been moved\n• Update DB references to wherever files were found\n\nThis may take a moment.')) fetch('/api/v1/admin/maintenance/reconcile-files',{method:'POST'}).then(r=>r.json()).then(d=>alert('Reconcile complete:\n✓ OK: '+d.ok+'\n→ Path updated: '+d.path_updated+'\n📦 Moved to archive: '+d.moved+'\n✗ Missing: '+d.missing+(d.missing>0?'\n\nCheck system log for missing file details.':`\n\nAll files accounted for!`)))"
-                    class="px-3 py-2 border border-orange-300 dark:border-orange-700 rounded-md text-sm hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors text-orange-700 dark:text-orange-400">
-                Reconcile Files
-            </button>
-            <button @click="if(confirm('Re-run classification on all processed documents?')) fetch('/api/v1/admin/processing/reclassify-all',{method:'POST'}).then(()=>alert('Reclassification scheduled'))"
-                    class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300">
-                Reclassify All
-            </button>
-            <button @click="if(confirm('Re-run metadata extraction on all processed documents?')) fetch('/api/v1/admin/processing/reextract-all',{method:'POST'}).then(()=>alert('Re-extraction scheduled'))"
-                    class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300">
-                Reextract All
-            </button>
-            <select x-model="statusFilter" @change="page=1; load()"
-                    class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="">All statuses</option>
-                <option value="pending">Pending</option>
-                <option value="running">Running</option>
-                <option value="completed">Completed</option>
-                <option value="failed">Failed</option>
-                <option value="cancelled">Cancelled</option>
-            </select>
-            <button @click="load()" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300">
-                Refresh
-            </button>
-        </div>
+    <h2 class="cond-head section">Tasks</h2>
+    <div class="inline-filter">
+        <label for="q-status">Show</label>
+        <select id="q-status" x-model="statusFilter" @change="page = 1; load()">
+            <option value="">All tasks</option>
+            <option value="pending">Waiting</option>
+            <option value="running">Running</option>
+            <option value="completed">Done</option>
+            <option value="failed">Failed</option>
+            <option value="cancelled">Cancelled</option>
+        </select>
+        <button type="button" class="btn btn-quiet" @click="load()" :disabled="loading" x-text="loading ? 'Refreshing…' : 'Refresh'"></button>
+        <span class="count" x-text="total + (total === 1 ? ' task' : ' tasks')"></span>
     </div>
-
-    <div class="mb-3 text-sm text-gray-500">Showing <span x-text="tasks.length"></span> of <span x-text="total"></span> tasks</div>
-
-    <div class="bg-white dark:bg-gray-800 shadow rounded-lg overflow-x-auto overscroll-x-contain">
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-            <thead class="bg-gray-50 dark:bg-gray-900">
-                <tr>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ID</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Doc ID</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Attempts</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Created</th>
-                    <th class="px-4 py-3"></th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+    <div class="table-wrap">
+        <table class="data stack-sm">
+            <thead><tr><th class="num">#</th><th>Task</th><th>State</th><th>Document</th><th class="num">Tries</th><th>Created</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
                 <template x-for="t in tasks" :key="t.id">
                     <tr>
-                        <td class="px-4 py-3 text-sm text-gray-500" x-text="t.id"></td>
-                        <td class="px-4 py-3 text-sm font-mono text-gray-900 dark:text-white" x-text="t.task_type"></td>
-                        <td class="px-4 py-3">
-                            <span :class="statusClass(t.status)"
-                                  class="px-2 py-0.5 rounded-full text-xs font-medium"
-                                  x-text="t.status"></span>
-                        </td>
-                        <td class="px-4 py-3 text-sm text-gray-500" x-text="t.document_id || '—'"></td>
-                        <td class="px-4 py-3 text-sm text-gray-500" x-text="t.attempt_count + '/' + t.max_attempts"></td>
-                        <td class="px-4 py-3 text-sm text-gray-500" x-text="fmtDateTime(t.created_at)"></td>
-                        <td class="px-4 py-3 text-right space-x-2">
-                            <button x-show="['pending','running'].includes(t.status)"
-                                    @click="cancel(t.id)" class="text-red-600 hover:underline text-xs">Cancel</button>
-                            <button x-show="['failed','cancelled'].includes(t.status)"
-                                    @click="retry(t.id)" class="text-blue-600 hover:underline text-xs">Retry</button>
+                        <td class="num muted" x-text="t.id"></td>
+                        <td x-text="kind(t.task_type)"></td>
+                        <td><span class="stamp" :class="stamp(t.status)" x-text="label(t.status)"></span></td>
+                        <td><template x-if="t.document_id"><a :href="'/ui/document/' + t.document_id" x-text="'Document ' + t.document_id"></a></template><span class="muted" x-show="!t.document_id">—</span></td>
+                        <td class="num" x-text="t.attempt_count + ' / ' + t.max_attempts"></td>
+                        <td class="when" x-text="fmtDateTime(t.created_at)"></td>
+                        <td class="actions">
+                            {% if not demo_mode %}
+                            <button type="button" class="btn btn-quiet" x-show="['pending','running'].includes(t.status)" @click="act(t.id, 'cancel')">Cancel</button>
+                            <button type="button" class="btn btn-quiet" x-show="['failed','cancelled'].includes(t.status)" @click="act(t.id, 'retry')">Try again</button>
+                            {% endif %}
                         </td>
                     </tr>
                 </template>
-                <tr x-show="tasks.length === 0 && !loading">
-                    <td colspan="7" class="px-6 py-8 text-center text-gray-500">No tasks found.</td>
-                </tr>
+                <tr class="empty-row" x-show="loaded && !tasks.length"><td colspan="7" x-text="statusFilter ? 'No tasks in this state.' : 'The queue is empty: every document has been read.'"></td></tr>
             </tbody>
         </table>
     </div>
+    <div class="pager-js" x-show="pages > 1">
+        <button type="button" class="btn" @click="page--; load()" :disabled="page <= 1">Previous</button>
+        <span x-text="'Page ' + page + ' of ' + pages"></span>
+        <button type="button" class="btn" @click="page++; load()" :disabled="page >= pages">Next</button>
+    </div>
+</div>
+
+{% if not demo_mode %}
+<section class="section-gap" x-data="{
+    noAi: {{ 'true' if request.app.state.config.llm.provider == 'none' else 'false' }},
+    confirming: null,
+    report: null,
+    busy: false,
+    async run(job) {
+        this.confirming = null;
+        this.busy = true;
+        try {
+            if (job === 'reconcile') {
+                const r = await fetch('/api/v1/admin/maintenance/reconcile-files', {method: 'POST', credentials: 'same-origin'});
+                const d = await r.json();
+                this.report = r.ok ? d : null;
+                if (!r.ok) $dispatch('toast', {type: 'error', message: d.detail || 'The check failed.'});
+            } else {
+                const r = await fetch('/api/v1/admin/processing/' + job + '-all', {method: 'POST', credentials: 'same-origin'});
+                $dispatch('toast', r.ok
+                    ? {type: 'info', message: job === 'reclassify' ? 'Sorting every document into kinds again.' : 'Reading facts from every document again.'}
+                    : {type: 'error', message: 'Could not start the job.'});
+            }
+        } catch (e) {
+            $dispatch('toast', {type: 'error', message: 'The server could not be reached.'});
+        }
+        this.busy = false;
+    }
+}" aria-labelledby="maint-head">
+    <h2 class="cond-head section" id="maint-head">Maintenance</h2>
+    <div class="table-wrap">
+        <table class="data stack">
+            <tbody>
+                <template x-for="job in [
+                    {id: 'reconcile', name: 'Check files on disk', what: 'Finds files that moved or went missing, finishes pending moves to the archive and updates where each file is.', confirm: 'Check every file now? This can take a while.'},
+                    {id: 'reclassify', needsAi: true, name: 'Sort all into kinds again', what: 'Asks the AI model to decide the kind of every document again, for example after changing the model.', confirm: 'Sort every document again? This queues one task per document.'},
+                    {id: 'reextract', needsAi: true, name: 'Read all facts again', what: 'Pulls dates, amounts, senders and references out of every document again.', confirm: 'Read facts from every document again? This queues one task per document.'}
+                ]" :key="job.id">
+                    <tr>
+                        <td class="strong" x-text="job.name" style="width: 16rem"></td>
+                        <td class="msg muted" x-text="job.what"></td>
+                        <td class="actions">
+                            <span class="muted" x-show="job.needsAi && noAi">Needs an AI model. <a href="/ui/admin/settings#llm">Connect one</a>.</span>
+                            <button type="button" class="btn rm-trigger" x-show="confirming !== job.id && !(job.needsAi && noAi)" @click="confirming = job.id; $nextTick(() => $el.closest('td').querySelector('.keep-btn').focus())" :disabled="busy" x-text="job.name.split(' ')[0] + '…'"></button>
+                            <span class="confirm-cell" x-show="confirming === job.id" x-cloak @keydown.escape="const td = $el.closest('td'); confirming = null; $nextTick(() => td.querySelector('.rm-trigger').focus())">
+                                <span x-text="job.confirm"></span>
+                                <button type="button" class="btn btn-primary" @click="run(job.id)">Start</button>
+                                <button type="button" class="btn btn-quiet keep-btn" @click="const td = $el.closest('td'); confirming = null; $nextTick(() => td.querySelector('.rm-trigger').focus())">Cancel</button>
+                            </span>
+                        </td>
+                    </tr>
+                </template>
+            </tbody>
+        </table>
+    </div>
+    <div class="notice ok-box" x-show="report" x-cloak role="status" style="margin-top: 16px">
+        <span class="grow" x-show="report">
+            Files checked: <b x-text="report?.ok"></b> in place, <b x-text="report?.path_updated"></b> found elsewhere and updated, <b x-text="report?.moved"></b> moved to the archive<span x-show="report?.missing">, <b style="color: var(--danger)" x-text="report?.missing"></b> missing. The <a href="/ui/admin/logs">system log</a> lists which</span><span x-show="!report?.missing">. Nothing is missing</span>.
+        </span>
+        <button type="button" class="btn btn-quiet" @click="report = null">Dismiss</button>
+    </div>
+</section>
+{% endif %}
 </div>
 {% endblock %}

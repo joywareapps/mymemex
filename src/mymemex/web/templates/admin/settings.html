@@ -2,11 +2,11 @@
 {% block title %}Settings — Admin — MyMemex{% endblock %}
 
 {% block content %}
-<div x-data="{
-    tab: 'server',
+<div class="page-admin" x-data="{
+    tab: ['llm', 'ocr', 'ai', 'backup', 'mcp', 'server'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'llm',
     config: {},
+    loaded: false,
     saving: false,
-    saved: false,
     restartNeeded: false,
     restarting: false,
     restartStatus: '',
@@ -15,14 +15,16 @@
     ocrLangs: [],
     ocrLangsLoaded: false,
     async load() {
-        const r = await fetch('/api/v1/admin/config');
+        const r = await fetch('/api/v1/admin/config', {credentials: 'same-origin'});
+        if (!r.ok) { $dispatch('toast', {type: 'error', message: 'Could not load the settings (' + r.status + ').'}); return; }
         this.config = await r.json();
+        this.loaded = true;
         this.loadOcrLangs();
     },
     async loadOcrLangs() {
         if (this.ocrLangsLoaded) return;
         try {
-            const r = await fetch('/api/v1/admin/config/ocr-languages');
+            const r = await fetch('/api/v1/admin/config/ocr-languages', {credentials: 'same-origin'});
             if (r.ok) { const d = await r.json(); this.ocrLangs = d.languages || []; }
         } catch {}
         this.ocrLangsLoaded = true;
@@ -44,6 +46,7 @@
             'slv':'Slovenian','spa':'Spanish','srp':'Serbian','swe':'Swedish',
             'tam':'Tamil','tel':'Telugu','tgl':'Filipino','tha':'Thai',
             'tur':'Turkish','ukr':'Ukrainian','urd':'Urdu','vie':'Vietnamese',
+            'osd':'Script detection',
         };
         return n[code] || code;
     },
@@ -59,267 +62,227 @@
     },
     async save() {
         this.saving = true;
-        this.saved = false;
-        const r = await fetch('/api/v1/admin/config', {
-            method: 'PATCH',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(this.config)
-        });
-        this.saving = false;
-        if (r.ok) {
-            this.saved = true;
-            this.restartNeeded = true;
-            setTimeout(() => this.saved = false, 3000);
+        try {
+            const r = await fetch('/api/v1/admin/config', {
+                method: 'PATCH', credentials: 'same-origin',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(this.config)
+            });
+            if (r.ok) {
+                this.restartNeeded = true;
+                $dispatch('toast', {type: 'info', message: 'Settings saved. Restart to apply them.'});
+            } else {
+                let d = null; try { d = await r.json(); } catch {}
+                $dispatch('toast', {type: 'error', message: (d && typeof d.detail === 'string') ? d.detail : 'Could not save the settings (' + r.status + ').'});
+            }
+        } catch (e) {
+            $dispatch('toast', {type: 'error', message: 'The server could not be reached.'});
         }
+        this.saving = false;
     },
     async testLlm() {
         this.llmTesting = true;
         this.llmTestResult = null;
         try {
             const r = await fetch('/api/v1/admin/config/test-llm', {
-                method: 'POST',
+                method: 'POST', credentials: 'same-origin',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({llm: this.config.llm})
             });
             const d = await r.json();
             if (r.ok) {
                 this.llmTestResult = d.ok
-                    ? {ok: true, msg: 'Connected — response: ' + d.response}
+                    ? {ok: true, msg: 'Connected. The model answered: ' + d.response}
                     : {ok: false, msg: d.error};
             } else {
-                this.llmTestResult = {ok: false, msg: d.detail || 'Error ' + r.status};
+                this.llmTestResult = {ok: false, msg: d.detail || 'The server answered ' + r.status + '.'};
             }
         } catch (e) {
-            this.llmTestResult = {ok: false, msg: 'Network error'};
+            this.llmTestResult = {ok: false, msg: 'The server could not be reached.'};
         }
         this.llmTesting = false;
-        setTimeout(() => this.llmTestResult = null, 15000);
     },
     async restart() {
         this.restarting = true;
         this.restartStatus = 'Restarting…';
-        await fetch('/api/v1/admin/restart', {method: 'POST'}).catch(() => {});
+        await fetch('/api/v1/admin/restart', {method: 'POST', credentials: 'same-origin'}).catch(() => {});
         const poll = setInterval(async () => {
             try {
-                const r = await fetch('/api/v1/admin/config');
+                const r = await fetch('/api/v1/admin/config', {credentials: 'same-origin'});
                 if (r.ok) {
                     clearInterval(poll);
-                    this.restartStatus = 'Done! Reloading…';
+                    this.restartStatus = 'Back. Reloading…';
                     setTimeout(() => location.reload(), 800);
                 }
             } catch {}
         }, 1000);
     },
     tabs: [
-        {id: 'server', label: 'Server'},
-        {id: 'llm', label: 'LLM'},
-        {id: 'ocr', label: 'OCR'},
-        {id: 'ai', label: 'AI'},
+        {id: 'llm', label: 'AI model'},
+        {id: 'ocr', label: 'Text recognition'},
+        {id: 'ai', label: 'Meaning search'},
         {id: 'backup', label: 'Backup'},
         {id: 'mcp', label: 'MCP'},
+        {id: 'server', label: 'Server'},
     ]
 }" x-init="load()">
 
-    <div class="flex items-center justify-between mb-6">
-        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Settings</h1>
-        <div class="flex items-center gap-3">
-            <span x-cloak x-show="restartNeeded && !restarting" class="text-yellow-600 text-sm font-medium">⚠ Restart required</span>
-            <span x-cloak x-show="restarting" class="text-blue-600 text-sm font-medium" x-text="restartStatus"></span>
-            <span x-cloak x-show="saved" class="text-green-600 text-sm">Saved!</span>
-            {% if demo_mode %}
-            <span class="text-amber-600 text-sm font-medium">Demo mode: Read-only</span>
-            {% endif %}
-            <button x-cloak x-show="restartNeeded && !restarting" @click="restart()"
-                    class="px-4 py-2 bg-yellow-500 text-white rounded-md hover:bg-yellow-600 text-sm transition-colors">
-                Restart Now
-            </button>
-            <button @click="save()" :disabled="saving || {{ 'true' if demo_mode else 'false' }}"
-                    class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 text-sm transition-colors">
-                <span x-show="!saving">Save</span>
-                <span x-cloak x-show="saving">Saving…</span>
-            </button>
+    <header class="page-head with-actions">
+        <h1>Settings</h1>
+        <div class="head-actions">
+            {% if demo_mode %}<span class="stamp wait">Demo · read only</span>{% endif %}
+            <span class="stamp wait" x-cloak x-show="restartNeeded && !restarting">Restart needed</span>
+            <span class="result-line" x-cloak x-show="restarting" x-text="restartStatus" aria-live="polite"></span>
+            <button type="button" class="btn" x-cloak x-show="restartNeeded && !restarting" @click="restart()">Restart now</button>
+            <button type="button" class="btn btn-primary" @click="save()" :disabled="saving || !loaded || {{ 'true' if demo_mode else 'false' }}"
+                    x-text="saving ? 'Saving…' : 'Save settings'"></button>
         </div>
+    </header>
+
+    <div class="tabs" role="tablist" aria-label="Settings sections" @keydown="tabKeys($event, tabs.map(t => t.id), v => { tab = v; history.replaceState(null, '', '#' + v); })">
+        <template x-for="t in tabs" :key="t.id">
+            <button type="button" role="tab" :id="'tab-' + t.id" :aria-selected="tab === t.id" :aria-controls="'panel-' + t.id"
+                    :tabindex="tab === t.id ? 0 : -1" @click="tab = t.id; history.replaceState(null, '', '#' + t.id)" x-text="t.label"></button>
+        </template>
     </div>
 
-    <!-- Tabs -->
-    <div class="border-b border-gray-200 dark:border-gray-700 mb-6">
-        <nav class="flex space-x-4">
-            <template x-for="t in tabs" :key="t.id">
-                <button @click="tab = t.id"
-                        :class="tab === t.id ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'"
-                        class="pb-2 px-1 border-b-2 text-sm font-medium transition-colors"
-                        x-text="t.label"></button>
-            </template>
-        </nav>
-    </div>
-
-    <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-6">
-
-        <!-- Server -->
-        <div x-show="tab === 'server'" class="space-y-4">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Server</h2>
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Host</label>
-                    <input x-model="config.server.host" type="text"
-                           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Port</label>
-                    <input x-model.number="config.server.port" type="number"
-                           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
-            </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Log Level</label>
-                <select x-model="config.log_level"
-                        class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <option>DEBUG</option><option>INFO</option><option>WARNING</option><option>ERROR</option>
-                </select>
-            </div>
-        </div>
-
-        <!-- LLM -->
-        <div x-cloak x-show="tab === 'llm'" class="space-y-4">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">LLM</h2>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Provider</label>
-                <select x-model="config.llm.provider"
-                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <option value="none">None</option>
+    <template x-if="loaded">
+    <div>
+        <section class="form" x-show="tab === 'llm'" role="tabpanel" id="panel-llm" aria-labelledby="tab-llm">
+            <p class="help">The model that reads documents, sorts them into kinds and pulls out dates, amounts and senders.</p>
+            <div class="field">
+                <label for="llm-provider">Provider</label>
+                <select id="llm-provider" x-model="config.llm.provider">
+                    <option value="none">None (store and search text only)</option>
                     <option value="ollama">Ollama</option>
                     <option value="lmstudio">LM Studio</option>
-                    <option value="openai">OpenAI</option>
+                    <option value="openai">OpenAI or compatible</option>
                     <option value="anthropic">Anthropic</option>
                 </select>
+                <p class="help" x-show="config.llm.provider === 'none'">Without a model, documents are stored and searchable by their text, but not sorted into kinds or read for facts.</p>
             </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Model</label>
-                <input x-model="config.llm.model" type="text" placeholder="e.g. llama3, qwen2.5-7b-instruct, gpt-4o"
-                       class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <fieldset class="plain" :disabled="config.llm.provider === 'none'">
+            <legend class="visually-hidden">Model connection</legend>
+            <div class="field">
+                <label for="llm-model">Model</label>
+                <input id="llm-model" x-model="config.llm.model" type="text" placeholder="e.g. llama3, qwen2.5-7b-instruct, gpt-4o">
             </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">API Base URL</label>
-                <input x-model="config.llm.api_base" type="text"
-                       class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <div class="field">
+                <label for="llm-base">Server address</label>
+                <input id="llm-base" class="code" x-model="config.llm.api_base" type="text" placeholder="http://localhost:11434">
             </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">API Key</label>
-                <input x-model="config.llm.api_key" type="password" placeholder="Leave blank to keep existing"
-                       class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <div class="field">
+                <label for="llm-key">API key</label>
+                <input id="llm-key" x-model="config.llm.api_key" type="password" placeholder="Leave blank to keep the current key" autocomplete="off">
             </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Request Timeout (seconds)</label>
-                <input x-model.number="config.llm.timeout" type="number" min="10" step="10"
-                       class="w-32 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <span class="ml-2 text-xs text-gray-500">Increase for slow Ollama startup (default 60)</span>
+            <div class="field">
+                <label for="llm-timeout">Wait for an answer (seconds)</label>
+                <input id="llm-timeout" class="narrow" x-model.number="config.llm.timeout" type="number" min="10" step="10">
+                <p class="help">Raise this if a local model is slow to start. The default is 60.</p>
             </div>
-            <div class="flex items-center gap-3 pt-2">
-                <button @click="testLlm()"
-                        :class="llmTesting ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-200 dark:hover:bg-gray-600'"
-                        class="px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-md bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 transition-colors"
-                        x-text="llmTesting ? 'Testing…' : 'Test Connection'"></button>
-                <span x-show="llmTestResult"
-                      :class="llmTestResult?.ok ? 'text-green-600' : 'text-red-500'"
-                      class="text-sm" x-text="llmTestResult?.msg"></span>
+            <div class="form-actions">
+                <button type="button" class="btn" @click="testLlm()" :disabled="llmTesting" x-text="llmTesting ? 'Testing…' : 'Test the connection'"></button>
+                <span class="result-line" :class="llmTestResult?.ok ? 'ok' : 'bad'" x-show="llmTestResult" x-text="llmTestResult?.msg" aria-live="polite"></span>
             </div>
-        </div>
+            </fieldset>
+        </section>
 
-        <!-- OCR -->
-        <div x-cloak x-show="tab === 'ocr'" class="space-y-4">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">OCR</h2>
-            <div class="flex items-center gap-2">
-                <input x-model="config.ocr.enabled" type="checkbox" id="ocr_enabled" class="rounded">
-                <label for="ocr_enabled" class="text-sm text-gray-700 dark:text-gray-300">Enable OCR (Tesseract) — required for scanned PDFs and image files</label>
+        <section class="form" x-cloak x-show="tab === 'ocr'" role="tabpanel" id="panel-ocr" aria-labelledby="tab-ocr">
+            <label class="check">
+                <input type="checkbox" x-model="config.ocr.enabled">
+                <span>Recognise text in scans and photos<small>Uses Tesseract. Needed for scanned PDFs and image files.</small></span>
+            </label>
+            <div class="field" x-show="ocrLangsLoaded && ocrLangs.length">
+                <span class="label" id="ocr-langs-label">Languages in your documents</span>
+                <div class="lang-chips" role="group" aria-labelledby="ocr-langs-label">
+                    <template x-for="code in ocrLangs" :key="code">
+                        <button type="button" @click="toggleOcrLang(code)" :aria-pressed="ocrLangActive(code)">
+                            <span x-text="ocrLangName(code)"></span><small x-text="code"></small>
+                        </button>
+                    </template>
+                </div>
+                <p class="help">Pick every language that appears; fewer languages read faster.</p>
             </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Language</label>
-                <input x-model="config.ocr.language" type="text" placeholder="eng"
-                       class="w-48 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    Combine multiple languages with <code class="bg-gray-100 dark:bg-gray-700 px-1 rounded">+</code>,
-                    e.g. <code class="bg-gray-100 dark:bg-gray-700 px-1 rounded">eng+deu</code>
-                </p>
+            <p class="notice" x-show="ocrLangsLoaded && !ocrLangs.length">
+                <span class="stamp wait" style="margin:0">No language packs</span>
+                <span class="grow">Tesseract has no languages installed. Install them on the server (for example <code>tesseract-ocr-deu</code>), then reload this page.</span>
+            </p>
+            <div class="field">
+                <label for="ocr-lang">Language codes</label>
+                <input id="ocr-lang" class="code narrow" style="max-width: 16rem" x-model="config.ocr.language" type="text" placeholder="deu+eng">
+                <p class="help">Joined with <code>+</code>, e.g. <code>deu+eng</code>.<span x-show="ocrLangs.length"> The buttons above fill this in.</span></p>
             </div>
-            <!-- Installed language chips -->
-            <div x-show="ocrLangsLoaded">
-                <template x-if="ocrLangs.length > 0">
-                    <div>
-                        <p class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Installed languages — click to add/remove:</p>
-                        <div class="flex flex-wrap gap-2">
-                            <template x-for="code in ocrLangs" :key="code">
-                                <button type="button" @click="toggleOcrLang(code)"
-                                        :class="ocrLangActive(code)
-                                            ? 'bg-blue-100 border-blue-500 text-blue-700 dark:bg-blue-900 dark:border-blue-400 dark:text-blue-200'
-                                            : 'bg-white border-gray-300 text-gray-600 hover:border-blue-400 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300'"
-                                        class="inline-flex items-center gap-1 px-3 py-1 text-xs rounded-full border transition-colors cursor-pointer select-none">
-                                    <span x-text="ocrLangName(code)"></span>
-                                    <span class="opacity-50 font-mono" x-text="code"></span>
-                                </button>
-                            </template>
-                        </div>
-                    </div>
-                </template>
-                <template x-if="ocrLangs.length === 0">
-                    <p class="text-xs text-amber-600 dark:text-amber-400">⚠ No Tesseract language packs detected. Install them in your environment (e.g. <code class="bg-gray-100 dark:bg-gray-700 px-1 rounded">tesseract-ocr-eng</code>).</p>
-                </template>
-            </div>
-        </div>
+        </section>
 
-        <!-- AI -->
-        <div x-cloak x-show="tab === 'ai'" class="space-y-4">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">AI / Embeddings</h2>
-            <div class="flex items-center gap-2">
-                <input x-model="config.ai.semantic_search_enabled" type="checkbox" id="sem_search" class="rounded">
-                <label for="sem_search" class="text-sm text-gray-700 dark:text-gray-300">Enable Semantic Search</label>
+        <section class="form" x-cloak x-show="tab === 'ai'" role="tabpanel" id="panel-ai" aria-labelledby="tab-ai">
+            <label class="check">
+                <input type="checkbox" x-model="config.ai.semantic_search_enabled">
+                <span>Offer “Words + meaning” search<small>Also finds documents that use different words for the same thing.</small></span>
+            </label>
+            <div class="field">
+                <label for="emb-model">Embedding model</label>
+                <input id="emb-model" x-model="config.ai.embedding_model" type="text">
             </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Embedding Model</label>
-                <input x-model="config.ai.embedding_model" type="text"
-                       class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-            </div>
-        </div>
+        </section>
 
-        <!-- Backup -->
-        <div x-cloak x-show="tab === 'backup'" class="space-y-4">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Backup</h2>
-            <div class="flex items-center gap-2">
-                <input x-model="config.backup.enabled" type="checkbox" id="backup_enabled" class="rounded">
-                <label for="backup_enabled" class="text-sm text-gray-700 dark:text-gray-300">Enable Scheduled Backup</label>
+        <section class="form" x-cloak x-show="tab === 'backup'" role="tabpanel" id="panel-backup" aria-labelledby="tab-backup">
+            <label class="check">
+                <input type="checkbox" x-model="config.backup.enabled">
+                <span>Back up on a schedule<small>Runs and past backups are on the <a href="/ui/admin/backup">Backup</a> page.</small></span>
+            </label>
+            <div class="field">
+                <label for="bk-dest">Save backups in</label>
+                <input id="bk-dest" class="code" x-model="config.backup.destination" type="text" placeholder="/backups">
             </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Destination Directory</label>
-                <input x-model="config.backup.destination" type="text" placeholder="/backups"
-                       class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <div class="field-row">
+                <div class="field">
+                    <label for="bk-cron">Schedule (cron)</label>
+                    <input id="bk-cron" class="code" x-model="config.backup.schedule" type="text" placeholder="0 3 * * *">
+                    <p class="help"><code>0 3 * * *</code> is every night at 03:00.</p>
+                </div>
+                <div class="field">
+                    <label for="bk-keep">Keep backups for (days)</label>
+                    <input id="bk-keep" class="narrow" x-model.number="config.backup.retention_days" type="number" min="1">
+                </div>
             </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Schedule (cron)</label>
-                <input x-model="config.backup.schedule" type="text" placeholder="0 3 * * *"
-                       class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-            </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Retention (days)</label>
-                <input x-model.number="config.backup.retention_days" type="number"
-                       class="w-32 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-            </div>
-        </div>
+        </section>
 
-        <!-- MCP -->
-        <div x-cloak x-show="tab === 'mcp'" class="space-y-4">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">MCP</h2>
-            <div class="flex items-center gap-2">
-                <input x-model="config.mcp.enabled" type="checkbox" id="mcp_enabled" class="rounded">
-                <label for="mcp_enabled" class="text-sm text-gray-700 dark:text-gray-300">Enable MCP Server</label>
-            </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Transport</label>
-                <select x-model="config.mcp.transport"
-                        class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <option value="stdio">stdio</option>
-                    <option value="http">http</option>
+        <section class="form" x-cloak x-show="tab === 'mcp'" role="tabpanel" id="panel-mcp" aria-labelledby="tab-mcp">
+            <label class="check">
+                <input type="checkbox" x-model="config.mcp.enabled">
+                <span>Let AI assistants search the archive (MCP)<small>Access tokens are on the <a href="/ui/admin/mcp">MCP</a> page.</small></span>
+            </label>
+            <div class="field">
+                <label for="mcp-transport">Transport</label>
+                <select id="mcp-transport" x-model="config.mcp.transport" style="max-width: 16rem">
+                    <option value="stdio">stdio (local assistant)</option>
+                    <option value="http">http (over the network)</option>
                 </select>
             </div>
-        </div>
+        </section>
+
+        <section class="form" x-cloak x-show="tab === 'server'" role="tabpanel" id="panel-server" aria-labelledby="tab-server">
+            <div class="field-row">
+                <div class="field">
+                    <label for="srv-host">Host</label>
+                    <input id="srv-host" class="code" x-model="config.server.host" type="text">
+                </div>
+                <div class="field">
+                    <label for="srv-port">Port</label>
+                    <input id="srv-port" class="narrow" x-model.number="config.server.port" type="number">
+                </div>
+            </div>
+            <div class="field">
+                <label for="srv-log">Log detail</label>
+                <select id="srv-log" x-model="config.log_level" style="max-width: 16rem">
+                    <option value="DEBUG">Debug (everything)</option>
+                    <option value="INFO">Info</option>
+                    <option value="WARNING">Warnings</option>
+                    <option value="ERROR">Errors only</option>
+                </select>
+            </div>
+        </section>
     </div>
+    </template>
 </div>
 {% endblock %}

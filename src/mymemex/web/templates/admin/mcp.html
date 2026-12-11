@@ -2,124 +2,114 @@
 {% block title %}MCP — Admin — MyMemex{% endblock %}
 
 {% block content %}
-<div x-data="{
+<div class="page-admin" x-data="{
     tokens: [],
-    showModal: false,
+    loaded: false,
+    editing: false,
     newTokenName: '',
     createdToken: null,
+    copied: false,
+    confirming: null,
     loading: false,
     async load() {
-        const r = await fetch('/api/v1/admin/mcp/tokens');
-        const d = await r.json();
-        this.tokens = d.tokens;
+        const r = await fetch('/api/v1/admin/mcp/tokens', {credentials: 'same-origin'});
+        if (r.ok) this.tokens = (await r.json()).tokens;
+        this.loaded = true;
     },
+    open() { this.editing = true; $nextTick(() => $refs.name.focus()); },
     async generate() {
-        if (!this.newTokenName) return;
+        if (!this.newTokenName.trim()) return;
         this.loading = true;
-        const r = await fetch('/api/v1/admin/mcp/tokens', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({name: this.newTokenName})
-        });
-        this.loading = false;
-        if (r.ok) {
-            this.createdToken = await r.json();
-            this.newTokenName = '';
-            await this.load();
+        try {
+            const r = await fetch('/api/v1/admin/mcp/tokens', {method: 'POST', credentials: 'same-origin',
+                headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: this.newTokenName.trim()})});
+            if (r.ok) {
+                this.createdToken = await r.json();
+                this.copied = false;
+                this.newTokenName = '';
+                this.editing = false;
+                await this.load();
+                $nextTick(() => $refs.copy.focus());
+            } else {
+                $dispatch('toast', {type: 'error', message: 'Could not create the token (' + r.status + ').'});
+            }
+        } catch (e) {
+            $dispatch('toast', {type: 'error', message: 'The server could not be reached.'});
         }
+        this.loading = false;
     },
-    async revoke(id) {
-        if (!confirm('Revoke this token?')) return;
-        await fetch('/api/v1/admin/mcp/tokens/' + id, {method: 'DELETE'});
+    ask(id, td) { this.confirming = id; $nextTick(() => td.querySelector('.keep-btn').focus()); },
+    keep(td) { this.confirming = null; $nextTick(() => td.querySelector('.rm-trigger').focus()); },
+    async revoke(t) {
+        const r = await fetch('/api/v1/admin/mcp/tokens/' + t.id, {method: 'DELETE', credentials: 'same-origin'});
+        this.confirming = null;
+        $dispatch('toast', r.ok ? {type: 'info', message: 'Revoked “' + t.name + '”. Assistants using it lose access now.'} : {type: 'error', message: 'Could not revoke the token.'});
         await this.load();
     },
-    copyToken() {
-        navigator.clipboard.writeText(this.createdToken.token);
+    async copyToken() {
+        try { await navigator.clipboard.writeText(this.createdToken.token); this.copied = true; }
+        catch (e) { $dispatch('toast', {type: 'error', message: 'Copy failed. Select the token and copy it by hand.'}); }
     }
-}" x-init="load()">
+}" x-init="load()" @keydown.escape="editing && (editing = false)">
 
-    <div class="flex items-center justify-between mb-6">
-        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">MCP Tokens</h1>
-        <button @click="showModal = true"
-                class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-sm transition-colors">
-            + Generate Token
-        </button>
-    </div>
-
-    <!-- One-time token display -->
-    <div x-cloak x-show="createdToken" class="mb-6 p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg">
-        <p class="text-sm font-medium text-green-800 dark:text-green-300 mb-2">
-            Token created! Copy it now — it won't be shown again.
-        </p>
-        <div class="flex items-center gap-2">
-            <code class="flex-1 font-mono text-sm bg-white dark:bg-gray-800 px-3 py-2 rounded border border-green-200 text-gray-900 dark:text-gray-100 break-all"
-                  x-text="createdToken?.token"></code>
-            <button @click="copyToken()"
-                    class="px-3 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 text-sm whitespace-nowrap">
-                Copy
-            </button>
+    <header class="page-head with-actions">
+        <h1>MCP access</h1>
+        <div class="head-actions">
+            {% if not demo_mode %}<button type="button" class="btn btn-primary" @click="open()" x-show="!editing">New token</button>{% endif %}
         </div>
-        <button @click="createdToken = null" class="mt-2 text-xs text-green-700 dark:text-green-400 hover:underline">
-            Dismiss
-        </button>
-    </div>
+    </header>
+    <p class="lede">Tokens let AI assistants such as Claude Desktop search your archive. Give each assistant its own token so you can revoke one without the others. MCP is switched on under <a href="/ui/admin/settings#mcp">Settings → MCP</a>.</p>
 
-    <div class="bg-white dark:bg-gray-800 shadow rounded-lg overflow-x-auto overscroll-x-contain">
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-            <thead class="bg-gray-50 dark:bg-gray-900">
-                <tr>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Prefix</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Last Used</th>
-                    <th class="px-6 py-3"></th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+    <section class="notice ok-box" x-show="createdToken" x-cloak role="status" aria-labelledby="token-head">
+        <div class="grow" style="display: grid; gap: 10px">
+            <strong id="token-head">Copy the token for “<span x-text="createdToken?.name"></span>” now. It is shown only once.</strong>
+            <code class="secret" x-text="createdToken?.token"></code>
+            <div class="form-actions">
+                <button type="button" class="btn btn-primary" x-ref="copy" @click="copyToken()" x-text="copied ? 'Copied' : 'Copy token'"></button>
+                <button type="button" class="btn btn-quiet" @click="createdToken = null">I have saved it</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="editor" x-show="editing" x-cloak aria-labelledby="new-token-head">
+        <form class="form" @submit.prevent="generate()">
+            <h2 id="new-token-head">New token</h2>
+            <div class="field">
+                <label for="tk-name">Which assistant will use it?</label>
+                <input id="tk-name" x-ref="name" x-model="newTokenName" type="text" placeholder="e.g. Claude Desktop on the laptop" autocomplete="off">
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary" :disabled="!newTokenName.trim() || loading" x-text="loading ? 'Creating…' : 'Create token'"></button>
+                <button type="button" class="btn btn-quiet" @click="editing = false">Cancel</button>
+            </div>
+        </form>
+    </section>
+
+    <div class="table-wrap">
+        <table class="data">
+            <thead><tr><th>Name</th><th>Starts with</th><th>State</th><th>Last used</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
                 <template x-for="t in tokens" :key="t.id">
                     <tr>
-                        <td class="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white" x-text="t.name"></td>
-                        <td class="px-6 py-4 text-sm font-mono text-gray-500 dark:text-gray-400" x-text="t.token_prefix + '…'"></td>
-                        <td class="px-6 py-4">
-                            <span :class="t.is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-500'"
-                                  class="px-2 py-1 rounded-full text-xs font-medium"
-                                  x-text="t.is_active ? 'Active' : 'Revoked'"></span>
-                        </td>
-                        <td class="px-6 py-4 text-sm text-gray-500 dark:text-gray-400"
-                            x-text="fmtDateTime(t.last_used_at)"></td>
-                        <td class="px-6 py-4 text-right">
-                            <button x-show="t.is_active" @click="revoke(t.id)"
-                                    class="text-red-600 hover:underline text-sm">Revoke</button>
+                        <td class="strong" x-text="t.name"></td>
+                        <td class="path" style="min-width: 0" x-text="t.token_prefix + '…'"></td>
+                        <td><span class="stamp" :class="t.is_active ? 'ok' : 'wait'" x-text="t.is_active ? 'Active' : 'Revoked'"></span></td>
+                        <td class="when" x-text="t.last_used_at ? fmtDateTime(t.last_used_at) : 'Never'"></td>
+                        <td class="actions">
+                            {% if not demo_mode %}
+                            <button type="button" class="btn btn-quiet rm-trigger" x-show="t.is_active && confirming !== t.id" @click="ask(t.id, $el.closest('td'))">Revoke…</button>
+                            <span class="confirm-cell" x-show="confirming === t.id" x-cloak @keydown.escape="keep($el.closest('td'))">
+                                <span>Revoke this token?</span>
+                                <button type="button" class="btn btn-danger solid" @click="revoke(t)">Revoke</button>
+                                <button type="button" class="btn btn-quiet keep-btn" @click="keep($el.closest('td'))">Keep</button>
+                            </span>
+                            {% endif %}
                         </td>
                     </tr>
                 </template>
-                <tr x-show="tokens.length === 0">
-                    <td colspan="5" class="px-6 py-8 text-center text-gray-500">No tokens yet.</td>
-                </tr>
+                <tr class="empty-row" x-show="loaded && !tokens.length"><td colspan="5">No tokens yet. Create one for each assistant that should search the archive.</td></tr>
             </tbody>
         </table>
-    </div>
-
-    <!-- Generate modal -->
-    <div x-cloak x-show="showModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
-        <div class="bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-md shadow-xl">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Generate New Token</h2>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Token Name</label>
-                <input x-model="newTokenName" type="text" placeholder="e.g. Claude Desktop"
-                       class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-            </div>
-            <div class="flex gap-3 mt-4">
-                <button @click="generate(); showModal = false" :disabled="!newTokenName || loading"
-                        class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 transition-colors">
-                    Generate
-                </button>
-                <button @click="showModal = false"
-                        class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 transition-colors">
-                    Cancel
-                </button>
-            </div>
-        </div>
     </div>
 </div>
 {% endblock %}
