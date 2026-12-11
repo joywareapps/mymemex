@@ -57,7 +57,18 @@ def reference(fields: list[dict] | None) -> str | None:
     return None
 
 
+def filesize(n: int | None) -> str:
+    if not n:
+        return ""
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            return f"{n:.0f}\u00a0{unit}" if unit in ("B", "KB") else f"{n:.1f}\u00a0{unit}".replace(".", ",")
+        n /= 1024
+    return ""
+
+
 def register(env) -> None:
+    env.filters["filesize"] = filesize
     env.filters["money"] = money
     env.filters["dmy"] = dmy
     env.filters["field_label"] = field_label

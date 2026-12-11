@@ -11,9 +11,10 @@
             document.documentElement.classList.add('dark')
         }
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+    <link rel="icon" href="/ui/static/favicon.svg" type="image/svg+xml">
+    <link rel="preload" href="/ui/static/fonts/barlow-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/ui/static/fonts/barlow-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/ui/static/css/fonts.css">
     {# Tailwind still styles the pages that have not moved to the signage system yet. #}
     <script src="https://cdn.tailwindcss.com"></script>
     <script>tailwind.config = { darkMode: 'class' }</script>
@@ -54,6 +55,9 @@
     toastTimer: null,
     status: null,
     init() {
+        // A toast handed over from the previous page (e.g. after removing a document).
+        const carried = sessionStorage.getItem('toast');
+        if (carried) { sessionStorage.removeItem('toast'); try { this.$nextTick(() => this.toast = JSON.parse(carried)); } catch (e) {} }
         this.$watch('toast', (v) => {
             clearTimeout(this.toastTimer);
             if (v) this.toastTimer = setTimeout(() => this.toast = null, 4000);

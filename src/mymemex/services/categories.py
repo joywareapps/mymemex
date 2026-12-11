@@ -27,6 +27,7 @@ GROUPS: tuple[CategoryGroup, ...] = (
     CategoryGroup("contract", "Contracts", "contract", ("contract", "legal")),
     CategoryGroup("home", "Home & utilities", "home", ("utility_bill", "utility")),
     CategoryGroup("bank", "Bank", "bank", ("bank_statement", "financial")),
+    CategoryGroup("vehicle", "Vehicle", "car", ("vehicle_document", "vehicle", "car")),
     CategoryGroup("work", "Work", "work", ("work",)),
 )
 OTHER = CategoryGroup("other", "Other", "doc", ())

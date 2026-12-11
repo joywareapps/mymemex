@@ -26,6 +26,7 @@ colors:
   cat-contract: "#6b7780"
   cat-home: "#7357ad"
   cat-bank: "#217079"
+  cat-vehicle: "#86650c"
   cat-work: "#4c5a78"
   ground-dark: "#0c1220"
   surface-dark: "#131b2c"
@@ -202,9 +203,9 @@ The system rejects the grey admin table with one blue accent, and the dark neon 
 - States as stamps; German number and date formats.
 - Phone-first adaptation: the rail becomes a 56px top bar, filters fold into a closed disclosure.
 
-**Migration status (not part of the system).** Only the shell (base.html) and the search page are migrated. The documents list, document detail, tags, upload and admin pages still render legacy Tailwind content inside the new shell; Tailwind's runtime CDN and style.css load only to keep them working. The marketing site (website/) is pending: it will adopt this world in Persuade mode with a larger display scale, and its current styling is not part of this system.
+**Migration status (not part of the system).** The shell (base.html), the search page and the document detail page are migrated. The documents list, tags, upload and admin pages still render legacy Tailwind content inside the new shell; Tailwind's runtime CDN and style.css load only to keep them working. The marketing site (website/) is pending: it will adopt this world in Persuade mode with a larger display scale, and its current styling is not part of this system.
 
-**Open decisions.** The final pictogram set and its mapping to extractor categories (Bank and Work were added during the build; services/categories.py is the mapping of record). Self-hosting Barlow and Barlow Condensed for air-gapped installs (they currently load from Google Fonts). The logo mark (the rail currently uses the archive-box glyph `ui-docs` in a white square).
+**Settled decisions (2026-12-11).** The pictogram set is ten kinds: Insurance, Invoices & receipts, Tax, Health, Contracts, Home & utilities, Bank, Vehicle, Work, plus outlined Other; services/categories.py is the mapping of record, and the classifier/extractor prompts name `vehicle_document` / `vehicle`. Barlow and Barlow Condensed are self-hosted from static/fonts (css/fonts.css, SIL OFL 1.1 in static/fonts/OFL.txt); no font is fetched from a third party. The logo is the archive-box glyph `ui-docs` in a square tile (white on the rail, ink on light grounds; static/favicon.svg).
 
 ## Colors
 
@@ -224,6 +225,7 @@ White glyphs sit on each fill at 3:1 or better.
 - **Contract Slate** (#6b7780): page with folded corner.
 - **Home Violet** (#7357ad): house.
 - **Bank Teal** (#217079): card.
+- **Vehicle Mustard** (#86650c): car, front view.
 - **Work Slate Blue** (#4c5a78): briefcase.
 - **Other** (transparent, outlined in muted): plain page; unclassified is not a category yet.
 

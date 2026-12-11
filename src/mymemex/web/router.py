@@ -13,6 +13,7 @@ from ..services.document import DocumentService
 from ..services.search import SearchService
 from ..services.tag import TagService
 from ..storage.database import get_session
+from ..storage.repositories import DocumentFieldRepository, DocumentRepository
 from . import formatting
 
 import os
@@ -90,9 +91,32 @@ async def document_detail(request: Request, document_id: int):
 
         all_tags = await tag_service.list_tags()
 
+        # The detail page leads with what was read from the document:
+        # its own date and the extracted fields (sender, amounts, references).
+        model = await DocumentRepository(session).get_by_id(document_id)
+        _, effective_date, date_source = SearchService._doc_dates(model)
+        fields = await DocumentFieldRepository(session).get_by_document(document_id)
+
     return templates.TemplateResponse(request, "document.html", {
         "doc": doc,
         "all_tags": all_tags,
+        "effective_date": effective_date,
+        "date_source": date_source,
+        "file_exists": bool(model) and Path(model.current_path or model.original_path).is_file(),
+        "time_period": model.time_period if model else None,
+        "frequency": model.document_frequency if model else None,
+        "fields": [
+            {
+                "name": f.field_name,
+                "type": f.field_type,
+                "text": f.value_text,
+                "number": f.value_number,
+                "date": f.value_date,
+                "currency": f.currency,
+                "confidence": f.confidence,
+            }
+            for f in fields
+        ],
     })
 
 

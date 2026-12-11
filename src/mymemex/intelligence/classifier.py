@@ -19,7 +19,7 @@ Document content:
 {content}
 
 Instructions:
-1. Identify the document type (e.g., invoice, tax_return, receipt, contract, medical_record, insurance_policy, bank_statement, utility_bill, other)
+1. Identify the document type (e.g., invoice, tax_return, receipt, contract, medical_record, insurance_policy, bank_statement, utility_bill, vehicle_document, other). Use vehicle_document for car or motorbike papers such as registration (Zulassungsbescheinigung), purchase, inspection (TÜV/HU) or repair invoices; insurance for a vehicle stays insurance_policy
 2. Extract relevant tags (e.g., financial, legal, medical, personal, work, insurance, tax)
 3. If the document belongs to one of the known users, add a tag in the format user:Name (using their primary name)
 4. If the document has a recurring frequency, identify it: yearly, monthly, quarterly, or one-time

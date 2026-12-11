@@ -1,255 +1,224 @@
 {% extends "base.html" %}
 {% block title %}{{ doc.title or doc.original_filename }} — MyMemex{% endblock %}
 
+{%- set g = category_group(doc.category) -%}
+{%- set from = fields|sender -%}
+{%- set money_fields = fields|amounts(20) -%}
+{%- set other_fields = fields|rejectattr('type', 'equalto', 'currency')|rejectattr('name', 'in', ['organization', 'sender', 'company', 'issuer', 'org'])|list -%}
+{%- set date_notes = {'created': 'File created', 'modified': 'File date', 'ingested': 'Added'} -%}
+{%- set is_image = doc.mime_type in ['image/jpeg', 'image/png', 'image/tiff', 'image/webp', 'image/bmp'] -%}
+{%- set is_pdf = doc.mime_type == 'application/pdf' -%}
+
 {% block content %}
-<!-- Breadcrumb -->
-<nav class="mb-4 text-sm text-gray-500 dark:text-gray-400">
-    <a href="/ui/" class="hover:text-gray-700 dark:hover:text-gray-300 transition-colors duration-200">Documents</a>
-    <span class="mx-1">/</span>
-    <span class="text-gray-900 dark:text-white">{{ doc.title or doc.original_filename }}</span>
-</nav>
+<article class="doc"
+         x-data="{
+            editing: false,
+            title: $el.dataset.title,
+            draft: '',
+            saving: false,
+            confirmDelete: false,
+            busy: false,
+            requeued: false,
+            async saveTitle() {
+                const t = this.draft.trim();
+                if (!t || t === this.title) { this.editing = false; return; }
+                this.saving = true;
+                const r = await fetch('/api/v1/documents/{{ doc.id }}', {
+                    method: 'PATCH', credentials: 'same-origin',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({title: t})
+                });
+                this.saving = false;
+                if (r.ok) { this.title = t; document.title = t + ' — MyMemex'; this.editing = false; }
+                else { $dispatch('toast', {type: 'error', message: 'Could not rename the document (' + r.status + ').'}); }
+            },
+            async remove() {
+                this.busy = true;
+                const r = await fetch('/api/v1/documents/{{ doc.id }}', {method: 'DELETE', credentials: 'same-origin'});
+                if (r.ok) { sessionStorage.setItem('toast', JSON.stringify({message: 'Removed “' + this.title + '” from the archive. The file on disk was kept.'})); window.location = '/ui/search'; return; }
+                this.busy = false;
+                $dispatch('toast', {type: 'error', message: 'Could not remove the document (' + r.status + ').'});
+            },
+            async reprocess() {
+                this.busy = true;
+                const r = await fetch('/api/v1/documents/{{ doc.id }}/reprocess', {method: 'POST', credentials: 'same-origin'});
+                this.busy = false;
+                if (r.ok) { this.requeued = true; }
+                else { $dispatch('toast', {type: 'error', message: 'Could not queue the document (' + r.status + ').'}); }
+            }
+         }"
+         data-title="{{ doc.title or doc.original_filename }}">
 
-<div x-data="{
-    showDeleteConfirm: false,
-    editingTitle: false,
-    title: '',
-    titleDraft: '',
-    async saveTitle() {
-        const t = this.titleDraft.trim();
-        if (!t || t === this.title) { this.editingTitle = false; return; }
-        const r = await fetch('/api/v1/documents/{{ doc.id }}', {
-            method: 'PATCH',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({title: t})
-        });
-        if (r.ok) { this.title = t; document.title = t + ' — MyMemex'; }
-        this.editingTitle = false;
-    }
-}" x-init="title = $el.dataset.title"
-   data-title="{{ doc.title or doc.original_filename }}">
-    <!-- Header -->
-    <div class="flex items-start justify-between mb-6">
-        <div class="flex-1 min-w-0 mr-4">
-            <!-- View mode -->
-            <div x-show="!editingTitle" class="group flex items-center gap-2">
-                <h1 class="text-2xl font-bold text-gray-900 dark:text-white" x-text="title"></h1>
-                {% if not demo_mode %}
-                <button @click="titleDraft = title; editingTitle = true; $nextTick(() => $refs.titleInput.select())"
-                        class="opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
-                </button>
-                {% endif %}
-            </div>
-            <!-- Edit mode -->
-            <form x-show="editingTitle" x-cloak @submit.prevent="saveTitle()" class="flex items-center gap-2">
-                <input x-ref="titleInput" x-model="titleDraft" type="text"
-                       class="text-2xl font-bold bg-transparent border-b-2 border-blue-500 text-gray-900 dark:text-white focus:outline-none w-full"
-                       @keydown.escape="editingTitle = false">
-                <button type="submit" class="text-green-600 hover:text-green-700 shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" @click="editingTitle = false" class="text-gray-400 hover:text-gray-600 shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
+    <a class="back" href="/ui/search"
+       onclick="if (document.referrer && new URL(document.referrer).pathname === '/ui/search') { history.back(); return false; }">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 5.6L4.2 12l6.4 6.4 1.4-1.4L8 13h12v-2H8l4-4z"/></svg>Back to search
+    </a>
+
+    <header class="doc-head">
+        <span class="pic xl" data-cat="{{ g.key }}" aria-hidden="true"><svg><use href="#pg-{{ g.icon }}"/></svg></span>
+        <div class="doc-head-main">
+            <h1 x-show="!editing" x-text="title"{% if doc.language %} lang="{{ doc.language }}"{% endif %}>{{ doc.title or doc.original_filename }}</h1>
+            <form x-show="editing" x-cloak class="rename" @submit.prevent="saveTitle()">
+                <label for="title-input" class="visually-hidden">Document title</label>
+                <input id="title-input" x-ref="titleInput" x-model="draft" type="text" @keydown.escape="editing = false" :disabled="saving">
+                <button type="submit" class="btn btn-primary" :disabled="saving">Save</button>
+                <button type="button" class="btn btn-quiet" @click="editing = false">Cancel</button>
             </form>
-            {% if doc.title %}
-            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">{{ doc.original_filename }}</p>
+            <p class="doc-from"{% if doc.language %} lang="{{ doc.language }}"{% endif %}>
+                {{ from or ("Sender not recognised" if doc.status == "processed" else "Sender not read yet") }}
+                {%- if doc.title %} · <span class="file">{{ doc.original_filename }}</span>{% endif %}
+            </p>
+            <div class="doc-state" x-show="requeued" x-cloak><span class="stamp wait">Queued to read again</span><p class="stamp-note">This page shows the old result until you <a href="">reload</a> it.</p></div>
+            <div x-show="!requeued">
+            {% if doc.status == "failed" %}
+            <div class="doc-state">
+                <span class="stamp">Processing failed</span>
+                {% if doc.last_error %}<p class="stamp-note">{{ doc.last_error }}{% if 'tesseract' in doc.last_error|lower or 'ocr' in doc.last_error|lower %} Change the text-recognition language under <a href="/ui/admin/settings">Settings</a>, then try again.{% endif %}</p>{% endif %}
+            </div>
+            {% elif doc.status in ("pending", "processing") %}
+            <div class="doc-state"><span class="stamp wait">Reading document…</span></div>
+            {% elif doc.status in ("waiting_llm", "waiting_ocr") %}
+            <div class="doc-state"><span class="stamp wait">Waiting for {{ "AI model" if doc.status == "waiting_llm" else "text recognition" }}</span></div>
             {% endif %}
-        </div>
-        <div class="flex gap-2">
-            <a href="/api/v1/documents/{{ doc.id }}/download" 
-               class="px-3 py-1.5 text-sm text-blue-600 dark:text-blue-400 border border-blue-300 dark:border-blue-800 rounded-md hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors duration-200 flex items-center gap-1">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-                Download
-            </a>
-            {% if not demo_mode %}
-            <button @click="showDeleteConfirm = true"
-                    class="px-3 py-1.5 text-sm text-red-600 dark:text-red-400 border border-red-300 dark:border-red-800 rounded-md hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors duration-200">
-                Delete
-            </button>
-            {% endif %}
-        </div>
-    </div>
-
-    <!-- Delete Confirmation Modal -->
-    <div x-show="showDeleteConfirm" x-cloak
-         class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-        <div class="bg-white dark:bg-gray-800 rounded-lg p-6 max-w-sm mx-4 shadow-xl border border-gray-200 dark:border-gray-700 transition-colors duration-200">
-            <h3 class="text-lg font-medium text-gray-900 dark:text-white">Delete document?</h3>
-            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">This will remove the document from the index. The original file on disk is not deleted.</p>
-            <div class="mt-4 flex justify-end space-x-3">
-                <button @click="showDeleteConfirm = false"
-                        class="px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-md hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors duration-200">Cancel</button>
-                <button @click="fetch('/api/v1/documents/{{ doc.id }}', {method: 'DELETE'}).then(() => window.location = '/ui/')"
-                        class="px-3 py-1.5 text-sm bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors duration-200">Delete</button>
             </div>
         </div>
-    </div>
-</div>
+        <div class="when doc-date{% if date_source != 'document' %} weak{% endif %}">
+            {% if effective_date %}<strong>{{ effective_date|dmy }}</strong>{% if date_source == 'document' %}Document date{% else %}{{ date_notes.get(date_source, 'Date') }} · no document date{% endif %}
+            {% else %}<strong>—</strong>No date{% endif %}
+        </div>
+    </header>
 
-<!-- Metadata Grid -->
-<div class="bg-white dark:bg-gray-800 shadow-sm rounded-lg border border-gray-200 dark:border-gray-700 p-4 mb-6 transition-colors duration-200">
-    <dl class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-        <div>
-            <dt class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Status</dt>
-            <dd class="mt-1">
-                <span class="inline-flex px-2 py-0.5 text-xs font-medium rounded-full badge-{{ doc.status }}">{{ doc.status }}</span>
-            </dd>
-        </div>
-        <div>
-            <dt class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Pages</dt>
-            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ doc.page_count or "—" }}</dd>
-        </div>
-        <div>
-            <dt class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Size</dt>
-            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ "%.1f"|format(doc.file_size / 1024 / 1024) }} MB</dd>
-        </div>
-        <div>
-            <dt class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Category</dt>
-            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ doc.category or "—" }}</dd>
-        </div>
-        <div>
-            <dt class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Language</dt>
-            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ doc.language or "—" }}</dd>
-        </div>
-        <div>
-            <dt class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Ingested</dt>
-            <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ doc.ingested_at[:10] if doc.ingested_at else "—" }}</dd>
-        </div>
-    </dl>
-</div>
-
-<!-- Tags -->
-<div class="bg-white dark:bg-gray-800 shadow-sm rounded-lg border border-gray-200 dark:border-gray-700 p-4 mb-6 transition-colors duration-200"
-     x-data="{ newTag: '', adding: false }">
-    <h2 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Tags</h2>
-    <div class="flex flex-wrap gap-2 items-center">
-        {% for tag in doc.tags %}
-        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-sm bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 transition-colors duration-200">
-            {{ tag }}
-            {% if not demo_mode %}
-            <button data-tag="{{ tag }}" aria-label="Remove tag {{ tag }}" class="ml-1.5 text-blue-600 dark:text-blue-400 hover:text-blue-900 dark:hover:text-blue-200 focus:outline-none"
-                    @click="fetch('/api/v1/documents/{{ doc.id }}', {
-                        method: 'PATCH',
-                        headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({remove_tags: [$el.dataset.tag]})
-                    }).then(() => location.reload())">&times;</button>
-            {% endif %}
-        </span>
-        {% endfor %}
-
-        <!-- Add tag -->
+    <div class="doc-actions">
+        {% if file_exists %}
+        <a class="btn btn-primary" href="/api/v1/documents/{{ doc.id }}/download">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v9.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6zM4 19h16v2H4z"/></svg>Download
+        </a>
+        {% endif %}
         {% if not demo_mode %}
-        <template x-if="!adding">
-            <button @click="adding = true" class="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 transition-colors duration-200">+ Add tag</button>
-        </template>
-        <template x-if="adding">
-            <form class="inline-flex" @submit.prevent="
-                if (newTag.trim()) {
-                    fetch('/api/v1/documents/{{ doc.id }}', {
-                        method: 'PATCH',
-                        headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({add_tags: [newTag.trim()]})
-                    }).then(() => location.reload());
-                }
-            ">
-                <input type="text" x-model="newTag" x-ref="tagInput"
-                       x-init="$nextTick(() => $refs.tagInput.focus())"
-                       class="px-2 py-0.5 text-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-l-md w-32 focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors duration-200"
-                       placeholder="Tag name">
-                <button type="submit" class="px-2 py-0.5 text-sm bg-blue-600 text-white rounded-r-md hover:bg-blue-700 transition-colors duration-200">Add</button>
-                <button type="button" @click="adding = false; newTag = ''"
-                        class="ml-1 text-sm text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors duration-200">&times;</button>
-            </form>
-        </template>
-        {% endif %}
-    </div>
-</div>
-
-<!-- Image Preview (single or multi-page scan) -->
-{% if doc.mime_type in ['image/jpeg', 'image/png', 'image/tiff', 'image/webp', 'image/bmp'] %}
-<div class="bg-white dark:bg-gray-800 shadow-sm rounded-lg border border-gray-200 dark:border-gray-700 mb-6 transition-colors duration-200"
-     x-data="{ open: false }">
-    <button @click="open = !open"
-            class="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg transition-colors duration-200">
-        <span>Image Preview{% if doc.page_images %} ({{ doc.page_images|length }} pages){% endif %}</span>
-        <svg class="w-4 h-4 transition-transform duration-200" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-        </svg>
-    </button>
-    <div x-show="open" x-cloak class="border-t border-gray-200 dark:border-gray-700 p-4">
-        {% if doc.page_images and doc.page_images|length > 1 %}
-        <div x-data="{ page: 0, total: {{ doc.page_images|length }} }">
-            <img :src="`/api/v1/documents/{{ doc.id }}/page-image/${page}`"
-                 class="max-w-full mx-auto rounded shadow"
-                 :alt="`Page ${page + 1} of ${total}`">
-            <div class="flex items-center justify-center gap-4 mt-3">
-                <button @click="page = Math.max(0, page - 1)" :disabled="page === 0"
-                        class="px-3 py-1 text-sm rounded bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-200">
-                    &#8592; Prev
-                </button>
-                <span class="text-sm text-gray-600 dark:text-gray-400" x-text="`Page ${page + 1} of ${total}`"></span>
-                <button @click="page = Math.min(total - 1, page + 1)" :disabled="page === total - 1"
-                        class="px-3 py-1 text-sm rounded bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-200">
-                    Next &#8594;
-                </button>
-            </div>
+        <button type="button" class="btn" @click="draft = title; editing = true; $nextTick(() => $refs.titleInput.select())" x-show="!editing">Rename</button>
+        {% if file_exists %}<button type="button" class="btn" @click="reprocess()" :disabled="busy || requeued">{{ "Try again" if doc.status == "failed" else "Read again" }}</button>{% endif %}
+        <span class="actions-gap"></span>
+        <button type="button" class="btn btn-danger" x-show="!confirmDelete" @click="confirmDelete = true">Remove…</button>
+        <div class="confirm" x-show="confirmDelete" x-cloak role="group" aria-label="Confirm removal" @keydown.escape="confirmDelete = false">
+            <span>Remove from the archive? The file on disk stays.</span>
+            <button type="button" class="btn btn-danger solid" @click="remove()" :disabled="busy">Remove</button>
+            <button type="button" class="btn btn-quiet" @click="confirmDelete = false" x-init="$watch('confirmDelete', v => v && $nextTick(() => $el.focus()))">Keep</button>
         </div>
-        {% else %}
-        <img src="/api/v1/documents/{{ doc.id }}/page-image/0"
-             class="max-w-full mx-auto rounded shadow"
-             alt="{{ doc.original_filename }}">
         {% endif %}
     </div>
-</div>
-{% endif %}
 
-<!-- PDF Preview -->
-{% if doc.mime_type == 'application/pdf' %}
-<div class="bg-white dark:bg-gray-800 shadow-sm rounded-lg border border-gray-200 dark:border-gray-700 mb-6 transition-colors duration-200"
-     x-data="{ open: false }">
-    <button @click="open = !open"
-            class="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg transition-colors duration-200">
-        <span>PDF Preview</span>
-        <svg class="w-4 h-4 transition-transform duration-200" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-        </svg>
-    </button>
-    <div x-show="open" x-cloak class="border-t border-gray-200 dark:border-gray-700">
-        <iframe src="/api/v1/documents/{{ doc.id }}/download?inline=true"
-                class="w-full rounded-b-lg"
-                style="height: 80vh;"
-                title="{{ doc.original_filename }}">
-        </iframe>
-    </div>
-</div>
-{% endif %}
+    <div class="doc-grid">
+        <div class="doc-main">
+            {% if doc.summary %}
+            <p class="doc-summary"{% if doc.language %} lang="{{ doc.language }}"{% endif %}>{{ doc.summary }}</p>
+            {% endif %}
 
-<!-- Content Chunks -->
-{% if doc.chunks %}
-<div class="bg-white dark:bg-gray-800 shadow-sm rounded-lg border border-gray-200 dark:border-gray-700 p-4 transition-colors duration-200">
-    <h2 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Content ({{ doc.chunks|length }} chunks)</h2>
-    <div class="space-y-4">
-        {% for chunk in doc.chunks %}
-        <div class="border-l-2 border-gray-200 dark:border-gray-700 pl-4 transition-colors duration-200">
-            <div class="flex items-center gap-2 mb-1">
-                <span class="text-xs font-medium text-gray-500 dark:text-gray-400">Chunk {{ chunk.chunk_index }}</span>
-                {% if chunk.page_number %}
-                <span class="text-xs text-gray-400 dark:text-gray-500">Page {{ chunk.page_number }}</span>
+            {% if money_fields or other_fields %}
+            <section class="facts-table" aria-labelledby="facts-h">
+                <h2 class="cond-head" id="facts-h">Read from the document</h2>
+                <dl{% if doc.language %} lang="{{ doc.language }}"{% endif %}>
+                    {% for f in money_fields %}
+                    <div class="fact money"><dt>{{ f.name|field_label }}</dt><dd>{{ f.number|money(f.currency) }}</dd></div>
+                    {% endfor %}
+                    {% for f in other_fields %}
+                    <div class="fact"><dt>{{ f.name|field_label }}</dt>
+                        <dd>{% if f.type == 'date' %}{{ f.date|dmy }}{% elif f.number is not none %}{{ f.number }}{% else %}{{ f.text }}{% endif %}
+                        {% if f.confidence is not none and f.confidence < 0.6 %}<span class="unsure">uncertain</span>{% endif %}</dd></div>
+                    {% endfor %}
+                </dl>
+            </section>
+            {% endif %}
+
+            {% if is_pdf or is_image %}
+            <section class="original" aria-labelledby="orig-h">
+                <div class="section-head">
+                    <h2 class="cond-head" id="orig-h">Original{% if doc.page_count %} · {{ doc.page_count }} page{{ 's' if doc.page_count != 1 }}{% endif %}</h2>
+                    {% if file_exists %}<a href="/api/v1/documents/{{ doc.id }}/download?inline=true" target="_blank" rel="noopener">Open in new tab</a>{% endif %}
+                </div>
+                {% if not file_exists %}
+                <div class="missing">
+                    <span class="stamp">File not found</span>
+                    <p class="stamp-note">The archive still has the text and details, but the file is no longer at <span class="file">{{ doc.current_path or doc.original_path }}</span>. If it was moved, add its new folder under <a href="/ui/admin/watch-folders">Watch folders</a>.</p>
+                </div>
+                {% elif is_pdf %}
+                <iframe class="pdf-frame" loading="lazy" src="/api/v1/documents/{{ doc.id }}/download?inline=true#view=FitH&amp;navpanes=0" title="{{ doc.original_filename }}"></iframe>
+                <a class="btn btn-primary pdf-open" href="/api/v1/documents/{{ doc.id }}/download?inline=true" target="_blank" rel="noopener">Open the original{% if doc.page_count %} ({{ doc.page_count }} page{{ 's' if doc.page_count != 1 }}){% endif %}</a>
+                {% elif doc.page_images and doc.page_images|length > 1 %}
+                <div x-data="{ page: 0, total: {{ doc.page_images|length }} }" class="pages">
+                    <img :src="`/api/v1/documents/{{ doc.id }}/page-image/${page}`" :alt="`Page ${page + 1} of ${total}`" src="/api/v1/documents/{{ doc.id }}/page-image/0" alt="Page 1">
+                    <div class="pager">
+                        <button type="button" class="btn" @click="page = Math.max(0, page - 1)" :disabled="page === 0">Previous page</button>
+                        <span x-text="`Page ${page + 1} of ${total}`"></span>
+                        <button type="button" class="btn" @click="page = Math.min(total - 1, page + 1)" :disabled="page === total - 1">Next page</button>
+                    </div>
+                </div>
+                {% else %}
+                <img class="scan" loading="lazy" src="/api/v1/documents/{{ doc.id }}/page-image/0" alt="Scan of {{ doc.original_filename }}">
                 {% endif %}
-                <span class="text-xs text-gray-400 dark:text-gray-500">{{ chunk.char_count }} chars</span>
-            </div>
-            <p class="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{{ chunk.text }}</p>
-        </div>
-        {% endfor %}
-    </div>
-</div>
-{% endif %}
+            </section>
+            {% endif %}
 
-{% if doc.last_error %}
-<div class="mt-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4 transition-colors duration-200">
-    <h2 class="text-sm font-medium text-red-800 dark:text-red-300 mb-1">Last Error</h2>
-    <p class="text-sm text-red-700 dark:text-red-200">{{ doc.last_error }}</p>
-</div>
-{% endif %}
+            {% if doc.chunks %}
+            <details class="doc-text">
+                <summary>
+                    <h2 class="cond-head">Recognised text <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.6 8.6L12 15l6.4-6.4 1.4 1.4L12 17.8 4.2 10z"/></svg></h2>
+                    <span class="meta">{{ doc.chunks|sum(attribute='char_count') }} characters{% set m = doc.chunks|map(attribute='extraction_method')|select|first %}{% if m %} · {{ 'text recognition' if m == 'ocr' else 'text from the file' }}{% endif %}</span>
+                </summary>
+                {% for chunk in doc.chunks %}
+                {% if chunk.page_number and (loop.first or chunk.page_number != loop.previtem.page_number) %}<p class="page-mark">Page {{ chunk.page_number }}</p>{% endif %}
+                <p class="text"{% if doc.language %} lang="{{ doc.language }}"{% endif %}>{{ chunk.text }}</p>
+                {% endfor %}
+            </details>
+            {% elif doc.status == "processed" %}
+            <p class="hint">No text was found in this document.</p>
+            {% endif %}
+        </div>
+
+        <aside class="doc-side">
+            <section aria-labelledby="details-h">
+                <h2 class="cond-head" id="details-h">Details</h2>
+                <dl class="details">
+                    <div><dt>Kind</dt><dd><a href="/ui/search?category={{ g.key }}">{{ g.label }}</a></dd></div>
+                    <div><dt>Document date</dt><dd>{% if date_source == 'document' %}{{ effective_date|dmy }}{% else %}<span class="muted">Not found</span>{% endif %}</dd></div>
+                    {% if time_period %}<div><dt>Covers</dt><dd>{{ time_period }}</dd></div>{% endif %}
+                    {% if frequency and frequency != 'one-time' %}<div><dt>Arrives</dt><dd>{{ frequency|capitalize }}</dd></div>{% endif %}
+                    <div><dt>Pages</dt><dd>{{ doc.page_count or "—" }}</dd></div>
+                    <div><dt>File size</dt><dd>{{ doc.file_size|filesize }}</dd></div>
+                    {% if doc.language %}<div><dt>Language</dt><dd>{{ {'de': 'German', 'en': 'English'}.get(doc.language, doc.language) }}</dd></div>{% endif %}
+                    <div><dt>Added</dt><dd>{{ doc.ingested_at|dmy if doc.ingested_at else "—" }}</dd></div>
+                    <div class="path"><dt>File</dt><dd>{{ doc.current_path or doc.original_path }}</dd></div>
+                </dl>
+            </section>
+
+            <section class="tags-box" aria-labelledby="tags-h" x-data="{ newTag: '', adding: false }">
+                <h2 class="cond-head" id="tags-h">Tags</h2>
+                <ul class="chips">
+                    {% for tag in doc.tags %}
+                    <li class="chip">
+                        <a href="/ui/?tag={{ tag|urlencode }}">{{ tag }}</a>
+                        {% if not demo_mode %}
+                        <button type="button" data-tag="{{ tag }}" aria-label="Remove tag {{ tag }}"
+                                @click="fetch('/api/v1/documents/{{ doc.id }}', {method: 'PATCH', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({remove_tags: [$el.dataset.tag]})}).then(r => r.ok ? location.reload() : $dispatch('toast', {type: 'error', message: 'Could not remove the tag.'}))">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5L12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg>
+                        </button>
+                        {% endif %}
+                    </li>
+                    {% else %}
+                    <li class="muted">No tags yet.</li>
+                    {% endfor %}
+                </ul>
+                {% if not demo_mode %}
+                <button type="button" class="link-btn" x-show="!adding" @click="adding = true; $nextTick(() => $refs.tagInput.focus())">Add a tag</button>
+                <form class="tag-form" x-show="adding" x-cloak
+                      @submit.prevent="if (newTag.trim()) fetch('/api/v1/documents/{{ doc.id }}', {method: 'PATCH', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({add_tags: [newTag.trim()]})}).then(r => r.ok ? location.reload() : $dispatch('toast', {type: 'error', message: 'Could not add the tag.'}))">
+                    <label for="tag-input" class="visually-hidden">New tag</label>
+                    <input id="tag-input" x-ref="tagInput" type="text" x-model="newTag" list="all-tags" placeholder="Tag name" @keydown.escape="adding = false; newTag = ''">
+                    <datalist id="all-tags">{% for t in all_tags %}<option value="{{ t.name if t.name is defined else t }}">{% endfor %}</datalist>
+                    <button type="submit" class="btn btn-primary">Add</button>
+                </form>
+                {% endif %}
+            </section>
+        </aside>
+    </div>
+</article>
 {% endblock %}

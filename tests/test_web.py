@@ -296,3 +296,36 @@ def test_static_htmx(web_client):
     """HTMX JS file is served."""
     resp = web_client.get("/ui/static/js/htmx.min.js")
     assert resp.status_code == 200
+
+
+# --- Signage system: document detail, categories, formatting ---
+
+
+def test_document_detail_reports_missing_file(web_client, seeded_web_db):
+    """A document whose file is gone says so instead of embedding an error."""
+    resp = web_client.get(f"/ui/document/{seeded_web_db}")
+    assert resp.status_code == 200
+    assert "File not found" in resp.text
+    assert "<iframe" not in resp.text
+    assert "Back to search" in resp.text
+
+
+def test_category_groups_cover_both_vocabularies():
+    from mymemex.services.categories import group_for
+
+    assert group_for("vehicle_document").key == "vehicle"
+    assert group_for("vehicle").key == "vehicle"
+    assert group_for("insurance_policy").key == group_for("insurance").key == "insurance"
+    assert group_for(None).key == "other"
+    assert group_for("something_new").key == "other"
+
+
+def test_formatting_matches_german_documents():
+    from mymemex.web.formatting import dmy, field_label, filesize, money
+
+    assert money(1284.0) == "1.284,00 €"
+    assert money(-5.5, "USD") == "-5,50 $"
+    assert dmy("2025-02-12") == "12.02.2025"
+    assert dmy("2025-02-12T10:00:00") == "12.02.2025"
+    assert field_label("einkommensteuer_festgesetzt") == "Einkommensteuer festgesetzt"
+    assert filesize(204 * 1024) == "204 KB"

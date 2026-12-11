@@ -29,9 +29,9 @@ Document content:
 
 Extract:
 1. **title** - A short, human-readable title for this document (max 100 chars). Infer from headers, subject lines, or content.
-2. Document type (tax_return, invoice, receipt, contract, insurance_policy, bank_statement, utility_bill, medical_record, other)
+2. Document type (tax_return, invoice, receipt, contract, insurance_policy, bank_statement, utility_bill, medical_record, vehicle_document, other)
 3. Document date (the date this document refers to, not when it was created or scanned)
-4. Category (tax, financial, medical, insurance, legal, personal, work, utility, other)
+4. Category (tax, financial, medical, insurance, legal, personal, work, utility, vehicle, other)
 5. Monetary amounts with labels — use precise labels:
    - For tax assessments (Steuerbescheid): use "einkommensteuer_festgesetzt" for the final assessed income tax,
      "solidaritaetszuschlag_festgesetzt" for solidarity surcharge, "kirchensteuer_festgesetzt" for church tax,
