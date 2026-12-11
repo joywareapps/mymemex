@@ -3,7 +3,7 @@ import Layout from '../layouts/Layout.astro';
 
 const demoSearch = 'https://mymemex.app/ui/search';
 // Searches that return results on the public demo's sample documents.
-const tries = ['invoice', 'tax', '2024'];
+const tries = ['Versicherung', 'Steuer', 'Kfz'];
 const github = 'https://github.com/joywareapps/mymemex';
 const dockerRun = 'docker run -d -p 8000:8000 -v mymemex-data:/var/lib/mymemex ghcr.io/joywareapps/mymemex:latest';
 
@@ -74,12 +74,12 @@ const taxYears = [
       <div class="cta-line">
         <form class="demo-search" action={demoSearch} method="get" role="search">
           <label class="visually-hidden" for="q-hero">Search the live demo</label>
-          <input id="q-hero" name="q" type="search" placeholder="Try a search, e.g. invoice" autocomplete="off" />
+          <input id="q-hero" name="q" type="search" placeholder="Try a search, e.g. Versicherung" autocomplete="off" />
           <button type="submit"><svg aria-hidden="true"><use href="#ui-search" /></svg>Search the live demo</button>
         </form>
         <p class="alt">or <a href="#install">install it with Docker</a></p>
       </div>
-      <p class="cta-note">Opens the read-only demo: 48 English sample files on the previous version of the app. No sign-up. Try
+      <p class="cta-note">Opens the read-only demo with 52 sample documents. No sign-up. Try
         {tries.map((t, i) => <>{i > 0 && ', '}<a href={`${demoSearch}?q=${encodeURIComponent(t)}`}>{t}</a></>)}.
       </p>
       </div>
@@ -215,10 +215,10 @@ const taxYears = [
   <section class="close" aria-labelledby="close-title">
     <div class="wrap">
       <h2 class="h2" id="close-title">Search the sample archive now.</h2>
-      <p>The demo is read-only, needs no account and holds English sample files. When you like it, the app runs on your own server with your own paper.</p>
+      <p>The demo is read-only and needs no account. When you like it, the same app runs on your own server with your own paper.</p>
       <form class="demo-search" action={demoSearch} method="get" role="search">
         <label class="visually-hidden" for="q-close">Search the live demo</label>
-        <input id="q-close" name="q" type="search" placeholder="e.g. invoice" autocomplete="off" />
+        <input id="q-close" name="q" type="search" placeholder="e.g. Kfz 2026" autocomplete="off" />
         <button type="submit"><svg aria-hidden="true"><use href="#ui-search" /></svg>Search the live demo</button>
       </form>
       <p class="tries">Or <a href={github}>see the code on GitHub</a></p>
