@@ -28,6 +28,14 @@
         return (bytes / 1048576).toFixed(1) + ' MB';
     },
 
+    errorMessage(resp, data) {
+        const d = data?.detail;
+        if (Array.isArray(d)) return d.map(e => e.msg || JSON.stringify(e)).join('; ');
+        if (typeof d === 'string' && d) return d;
+        if (resp.status === 413) return 'File is too large';
+        return `Upload failed (${resp.status}${resp.statusText ? ' ' + resp.statusText : ''})`;
+    },
+
     async uploadAll() {
         this.uploading = true;
         this.results = [];
@@ -36,8 +44,9 @@
             fd.append('file', file);
             try {
                 const resp = await fetch('/api/v1/documents/upload', { method: 'POST', body: fd });
-                const data = await resp.json();
-                this.results.push({ name: file.name, ok: resp.ok, message: resp.ok ? 'Uploaded' : (data.detail || 'Failed') });
+                let data = null;
+                try { data = await resp.json(); } catch (_) { /* non-JSON body, e.g. 413 from a proxy */ }
+                this.results.push({ name: file.name, ok: resp.ok, message: resp.ok ? 'Uploaded' : this.errorMessage(resp, data) });
             } catch (e) {
                 this.results.push({ name: file.name, ok: false, message: e.message });
             }
@@ -82,7 +91,7 @@
             <button @click="uploadAll()" :disabled="uploading"
                     class="mt-4 px-6 py-2 bg-blue-600 text-white font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 transition-colors duration-200">
                 <span x-show="!uploading">Upload <span x-text="files.length"></span> file(s)</span>
-                <span x-show="uploading">Uploading...</span>
+                <span x-cloak x-show="uploading">Uploading...</span>
             </button>
         </div>
     </template>

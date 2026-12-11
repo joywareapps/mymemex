@@ -123,20 +123,20 @@
     <div class="flex items-center justify-between mb-6">
         <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Settings</h1>
         <div class="flex items-center gap-3">
-            <span x-show="restartNeeded && !restarting" class="text-yellow-600 text-sm font-medium">⚠ Restart required</span>
-            <span x-show="restarting" class="text-blue-600 text-sm font-medium" x-text="restartStatus"></span>
-            <span x-show="saved" class="text-green-600 text-sm">Saved!</span>
+            <span x-cloak x-show="restartNeeded && !restarting" class="text-yellow-600 text-sm font-medium">⚠ Restart required</span>
+            <span x-cloak x-show="restarting" class="text-blue-600 text-sm font-medium" x-text="restartStatus"></span>
+            <span x-cloak x-show="saved" class="text-green-600 text-sm">Saved!</span>
             {% if demo_mode %}
             <span class="text-amber-600 text-sm font-medium">Demo mode: Read-only</span>
             {% endif %}
-            <button x-show="restartNeeded && !restarting" @click="restart()"
+            <button x-cloak x-show="restartNeeded && !restarting" @click="restart()"
                     class="px-4 py-2 bg-yellow-500 text-white rounded-md hover:bg-yellow-600 text-sm transition-colors">
                 Restart Now
             </button>
             <button @click="save()" :disabled="saving || {{ 'true' if demo_mode else 'false' }}"
                     class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 text-sm transition-colors">
                 <span x-show="!saving">Save</span>
-                <span x-show="saving">Saving…</span>
+                <span x-cloak x-show="saving">Saving…</span>
             </button>
         </div>
     </div>
@@ -180,7 +180,7 @@
         </div>
 
         <!-- LLM -->
-        <div x-show="tab === 'llm'" class="space-y-4">
+        <div x-cloak x-show="tab === 'llm'" class="space-y-4">
             <h2 class="text-lg font-semibold text-gray-900 dark:text-white">LLM</h2>
             <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Provider</label>
@@ -188,13 +188,14 @@
                         class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
                     <option value="none">None</option>
                     <option value="ollama">Ollama</option>
+                    <option value="lmstudio">LM Studio</option>
                     <option value="openai">OpenAI</option>
                     <option value="anthropic">Anthropic</option>
                 </select>
             </div>
             <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Model</label>
-                <input x-model="config.llm.model" type="text" placeholder="e.g. llama3, gpt-4o"
+                <input x-model="config.llm.model" type="text" placeholder="e.g. llama3, qwen2.5-7b-instruct, gpt-4o"
                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
             </div>
             <div>
@@ -225,7 +226,7 @@
         </div>
 
         <!-- OCR -->
-        <div x-show="tab === 'ocr'" class="space-y-4">
+        <div x-cloak x-show="tab === 'ocr'" class="space-y-4">
             <h2 class="text-lg font-semibold text-gray-900 dark:text-white">OCR</h2>
             <div class="flex items-center gap-2">
                 <input x-model="config.ocr.enabled" type="checkbox" id="ocr_enabled" class="rounded">
@@ -266,7 +267,7 @@
         </div>
 
         <!-- AI -->
-        <div x-show="tab === 'ai'" class="space-y-4">
+        <div x-cloak x-show="tab === 'ai'" class="space-y-4">
             <h2 class="text-lg font-semibold text-gray-900 dark:text-white">AI / Embeddings</h2>
             <div class="flex items-center gap-2">
                 <input x-model="config.ai.semantic_search_enabled" type="checkbox" id="sem_search" class="rounded">
@@ -280,7 +281,7 @@
         </div>
 
         <!-- Backup -->
-        <div x-show="tab === 'backup'" class="space-y-4">
+        <div x-cloak x-show="tab === 'backup'" class="space-y-4">
             <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Backup</h2>
             <div class="flex items-center gap-2">
                 <input x-model="config.backup.enabled" type="checkbox" id="backup_enabled" class="rounded">
@@ -304,7 +305,7 @@
         </div>
 
         <!-- MCP -->
-        <div x-show="tab === 'mcp'" class="space-y-4">
+        <div x-cloak x-show="tab === 'mcp'" class="space-y-4">
             <h2 class="text-lg font-semibold text-gray-900 dark:text-white">MCP</h2>
             <div class="flex items-center gap-2">
                 <input x-model="config.mcp.enabled" type="checkbox" id="mcp_enabled" class="rounded">

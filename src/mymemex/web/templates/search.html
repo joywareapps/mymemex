@@ -25,11 +25,11 @@
 
 {% if error %}
 <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4 mb-6 transition-colors duration-200">
-    <p class="text-sm text-red-700 dark:text-red-300">{{ error }}</p>
+    <p class="text-sm text-red-700 dark:text-red-300 break-words whitespace-pre-wrap max-h-48 overflow-auto">{{ error }}</p>
 </div>
 {% endif %}
 
-{% if query %}
+{% if query and not error %}
     {% if results %}
     <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">{{ total }} result{{ "s" if total != 1 else "" }} for "{{ query }}"</p>
 
@@ -96,7 +96,7 @@
     </div>
     {% endif %}
 
-{% else %}
+{% elif not query %}
 <!-- Empty State -->
 <div class="text-center py-16">
     <svg class="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">

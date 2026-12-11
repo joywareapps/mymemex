@@ -36,7 +36,7 @@
             You can add more users later in Admin → Users.
         </p>
 
-        <div x-show="error" class="mb-4 p-3 bg-red-100 text-red-700 rounded-md text-sm" x-text="error"></div>
+        <div x-cloak x-show="error" class="mb-4 p-3 bg-red-100 text-red-700 rounded-md text-sm" x-text="error"></div>
 
         <div class="space-y-4">
             <div>
@@ -57,7 +57,7 @@
             <button @click="submit()" :disabled="!name || loading"
                     class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 transition-colors">
                 <span x-show="!loading">Create Profile</span>
-                <span x-show="loading">Creating…</span>
+                <span x-cloak x-show="loading">Creating…</span>
             </button>
             <button @click="skip()"
                     class="px-4 py-2 text-gray-600 dark:text-gray-400 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">

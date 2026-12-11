@@ -50,7 +50,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                 </svg>
             </button>
-            <div x-show="dropdownOpen" @click.outside="dropdownOpen = false"
+            <div x-cloak x-show="dropdownOpen" @click.outside="dropdownOpen = false"
                  class="absolute right-0 mt-1 w-40 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-md shadow-lg z-10 py-1">
                 <button @click="pause(15)"  class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300">15 minutes</button>
                 <button @click="pause(60)"  class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300">1 hour</button>
@@ -63,7 +63,7 @@
     </div>
 
     <!-- Paused state -->
-    <div x-show="engine.paused" class="flex items-center justify-between bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-700 rounded-lg px-4 py-3 shadow-sm">
+    <div x-cloak x-show="engine.paused" class="flex items-center justify-between bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-700 rounded-lg px-4 py-3 shadow-sm">
         <div class="flex items-center gap-2 text-sm text-amber-800 dark:text-amber-300">
             <span class="text-base">&#9646;&#9646;</span>
             <span>
@@ -149,7 +149,7 @@
 
     <div class="mb-3 text-sm text-gray-500">Showing <span x-text="tasks.length"></span> of <span x-text="total"></span> tasks</div>
 
-    <div class="bg-white dark:bg-gray-800 shadow rounded-lg overflow-hidden">
+    <div class="bg-white dark:bg-gray-800 shadow rounded-lg overflow-x-auto overscroll-x-contain">
         <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
             <thead class="bg-gray-50 dark:bg-gray-900">
                 <tr>

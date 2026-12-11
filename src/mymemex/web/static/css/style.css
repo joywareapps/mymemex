@@ -1,5 +1,10 @@
 /* MyMemex Web UI — Custom Styles */
 
+/* Hide Alpine-controlled elements until Alpine has initialised */
+[x-cloak] {
+    display: none !important;
+}
+
 /* HTMX loading indicator */
 .htmx-indicator {
     display: none;
