@@ -285,6 +285,10 @@ def test_tags_page(web_client):
     assert resp.status_code == 200
     assert "text/html" in resp.headers["content-type"]
     assert "test-tag" in resp.text
+    # Each tag opens the library filtered to it, with its document count.
+    assert 'href="/ui/search?tag=test-tag"' in resp.text
+    assert "1 document<" in resp.text
+    assert 'aria-label="Remove tag test-tag…"' in resp.text
 
 
 def test_tags_page_empty(empty_client):
@@ -302,7 +306,10 @@ def test_upload_page(web_client):
     resp = web_client.get("/ui/upload")
     assert resp.status_code == 200
     assert "text/html" in resp.headers["content-type"]
-    assert "Upload" in resp.text
+    assert "Add documents" in resp.text
+    # The picker offers exactly the types the inbox ingests.
+    assert 'accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp' in resp.text
+    assert 'href="/ui/admin/watch-folders"' in resp.text
 
 
 # --- Static Files ---

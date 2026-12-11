@@ -2,59 +2,86 @@
 {% block title %}Tags — MyMemex{% endblock %}
 
 {% block content %}
-<div class="flex items-center justify-between mb-6">
-    <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Tags</h1>
-</div>
-
-<!-- Create Tag Form -->
-{% if not demo_mode %}
-<div class="mb-6" x-data="{ name: '', creating: false }">
-    <form @submit.prevent="
-        if (name.trim()) {
-            creating = true;
-            fetch('/api/v1/tags', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({name: name.trim()})
-            }).then(r => {
-                if (r.ok) location.reload();
-                else r.json().then(d => { toast = {type: 'error', message: d.detail || 'Failed'}; creating = false; });
-            });
+{%- set top = (tags|map(attribute='document_count')|max) if tags else 0 -%}
+<div class="page-narrow" x-data="{
+    name: '', creating: false, confirming: null, busy: false,
+    async create() {
+        const name = this.name.trim();
+        if (!name) return;
+        this.creating = true;
+        try {
+            const r = await fetch('/api/v1/tags', {method: 'POST', credentials: 'same-origin',
+                headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name})});
+            if (r.ok) {
+                sessionStorage.setItem('toast', JSON.stringify({type: 'info', message: 'Added the tag “' + name + '”.'}));
+                return location.reload();
+            }
+            let d = null; try { d = await r.json(); } catch (_) {}
+            $dispatch('toast', {type: 'error', message: (d && typeof d.detail === 'string') ? d.detail : 'Could not add the tag.'});
+        } catch (e) {
+            $dispatch('toast', {type: 'error', message: 'The server could not be reached.'});
         }
-    " class="flex gap-2 max-w-md">
-        <input type="text" x-model="name" placeholder="New tag name..."
-               class="flex-1 px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors duration-200">
-        <button type="submit" :disabled="creating"
-                class="px-4 py-1.5 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 transition-colors duration-200">
-            Create
-        </button>
-    </form>
-</div>
-{% endif %}
+        this.creating = false;
+    },
+    async remove(id, name) {
+        this.busy = true;
+        try {
+            const r = await fetch('/api/v1/tags/' + id, {method: 'DELETE', credentials: 'same-origin'});
+            if (r.ok) {
+                sessionStorage.setItem('toast', JSON.stringify({type: 'info', message: 'Removed the tag “' + name + '”. Its documents stay.'}));
+                return location.reload();
+            }
+            $dispatch('toast', {type: 'error', message: 'Could not remove the tag.'});
+        } catch (e) {
+            $dispatch('toast', {type: 'error', message: 'The server could not be reached.'});
+        }
+        this.busy = false;
+    },
+    keep(id) { this.confirming = null; $nextTick(() => document.getElementById('rm-' + id)?.focus()); }
+}">
+    <header class="page-head">
+        <h1>Tags</h1>
+        {% if tags %}<p class="page-meta">{{ tags|length }} tag{{ 's' if tags|length != 1 }} · open one to see its documents</p>{% endif %}
+    </header>
 
-<!-- Tag Grid -->
-{% if tags %}
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-    {% for tag in tags %}
-    <div class="bg-white dark:bg-gray-800 shadow-sm rounded-lg border border-gray-200 dark:border-gray-700 p-4 flex items-center justify-between transition-colors duration-200">
-        <div>
-            <a href="/ui/search?tag={{ tag.name|urlencode }}" class="text-sm font-medium text-gray-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-200">{{ tag.name }}</a>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{{ tag.document_count }} document{{ "s" if tag.document_count != 1 else "" }}</p>
-        </div>
-        {% if not demo_mode %}
-        <button data-tag="{{ tag.name }}" aria-label="Delete tag {{ tag.name }}" class="text-gray-400 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400 text-sm transition-colors duration-200"
-                @click="if (confirm(`Delete tag '${$el.dataset.tag}'?`)) {
-                    fetch('/api/v1/tags/{{ tag.id }}', {method: 'DELETE'}).then(() => location.reload());
-                }">
-            &times;
-        </button>
-        {% endif %}
+    {% if not demo_mode %}
+    <form class="tag-form new-tag" @submit.prevent="create()">
+        <label for="new-tag" class="visually-hidden">New tag name</label>
+        <input id="new-tag" type="text" x-model="name" placeholder="New tag, e.g. Steuer 2025" autocomplete="off" maxlength="100">
+        <button type="submit" class="btn" :disabled="creating || !name.trim()">Add tag</button>
+    </form>
+    {% endif %}
+
+    {% if tags %}
+    <ul class="tag-list">
+        {% for tag in tags|sort(attribute='name', case_sensitive=false) %}
+        <li class="tag-row" :class="confirming === {{ tag.id }} && 'confirming'">
+            <a class="tag-name" href="/ui/search?tag={{ tag.name|urlencode }}">{{ tag.name }}</a>
+            <span class="tag-count">
+                <span class="n">{{ tag.document_count }} document{{ 's' if tag.document_count != 1 }}</span>
+                <span class="bar" aria-hidden="true"><i style="width: {{ ((tag.document_count / top * 100) if top else 0)|round(1) }}%"></i></span>
+            </span>
+            {% if not demo_mode %}
+            <span class="tag-actions">
+                <button type="button" id="rm-{{ tag.id }}" class="x-btn danger-hover" x-show="confirming !== {{ tag.id }}"
+                        aria-label="Remove tag {{ tag.name }}…" title="Remove tag"
+                        @click="confirming = {{ tag.id }}; $nextTick(() => $refs['keep{{ tag.id }}'].focus())"><svg aria-hidden="true"><use href="#ui-x"/></svg></button>
+                <span class="confirm" x-show="confirming === {{ tag.id }}" x-cloak @keydown.escape="keep({{ tag.id }})">
+                    <span>{% if tag.document_count %}{% if tag.document_count == 1 %}Untag 1 document? It stays in the archive.{% else %}Untag {{ tag.document_count }} documents? They stay in the archive.{% endif %}{% else %}Remove this unused tag?{% endif %}</span>
+                    <button type="button" class="btn btn-danger solid" :disabled="busy" data-name="{{ tag.name }}" @click="remove({{ tag.id }}, $el.dataset.name)">Remove</button>
+                    <button type="button" class="btn btn-quiet" x-ref="keep{{ tag.id }}" @click="keep({{ tag.id }})">Keep</button>
+                </span>
+            </span>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty">
+        <span class="pic xl" data-cat="archive" aria-hidden="true"><svg><use href="#ui-tag"/></svg></span>
+        <h2>No tags yet</h2>
+        <p>Tags are your own labels across kinds, like “Steuer 2025” or “Wohnung Leipzig”.{% if not demo_mode %} Add one above, or tag a document from its page.{% endif %}</p>
     </div>
-    {% endfor %}
+    {% endif %}
 </div>
-{% else %}
-<div class="text-center py-16">
-    <p class="text-gray-500 dark:text-gray-400">No tags yet. Create one above.</p>
-</div>
-{% endif %}
 {% endblock %}

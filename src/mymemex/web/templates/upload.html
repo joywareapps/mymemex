@@ -1,117 +1,130 @@
 {% extends "base.html" %}
-{% block title %}Upload — MyMemex{% endblock %}
+{% block title %}Add documents — MyMemex{% endblock %}
 
 {% block content %}
-<h1 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Upload Documents</h1>
-
-<div x-data="{
-    files: [],
-    uploading: false,
-    results: [],
+<div class="page-narrow" x-data="{
+    items: [],
     dragOver: false,
+    seq: 0,
+    accepted: ['pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'bmp', 'webp'],
 
-    addFiles(fileList) {
-        for (const f of fileList) {
-            if (!this.files.some(x => x.name === f.name && x.size === f.size)) {
-                this.files.push(f);
-            }
-        }
-    },
+    get done() { return this.items.filter(i => i.state === 'done').length; },
+    get busy() { return this.items.some(i => i.state === 'waiting' || i.state === 'uploading'); },
 
-    removeFile(index) {
-        this.files.splice(index, 1);
-    },
-
-    formatSize(bytes) {
+    size(bytes) {
         if (bytes < 1024) return bytes + ' B';
-        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
-        return (bytes / 1048576).toFixed(1) + ' MB';
+        if (bytes < 1048576) return Math.round(bytes / 1024) + ' KB';
+        return (bytes / 1048576).toLocaleString('de-DE', {maximumFractionDigits: 1}) + ' MB';
     },
+    ext(name) { const i = name.lastIndexOf('.'); return i < 0 ? '' : name.slice(i + 1).toLowerCase(); },
 
-    errorMessage(resp, data) {
-        const d = data?.detail;
-        if (Array.isArray(d)) return d.map(e => e.msg || JSON.stringify(e)).join('; ');
-        if (typeof d === 'string' && d) return d;
-        if (resp.status === 413) return 'File is too large';
-        return `Upload failed (${resp.status}${resp.statusText ? ' ' + resp.statusText : ''})`;
-    },
-
-    async uploadAll() {
-        this.uploading = true;
-        this.results = [];
-        for (const file of this.files) {
-            const fd = new FormData();
-            fd.append('file', file);
-            try {
-                const resp = await fetch('/api/v1/documents/upload', { method: 'POST', body: fd });
-                let data = null;
-                try { data = await resp.json(); } catch (_) { /* non-JSON body, e.g. 413 from a proxy */ }
-                this.results.push({ name: file.name, ok: resp.ok, message: resp.ok ? 'Uploaded' : this.errorMessage(resp, data) });
-            } catch (e) {
-                this.results.push({ name: file.name, ok: false, message: e.message });
+    add(fileList) {
+        for (const file of fileList) {
+            const item = {id: ++this.seq, file, name: file.name, size: file.size, state: 'waiting', message: ''};
+            if (!this.accepted.includes(this.ext(file.name))) {
+                item.state = 'failed';
+                item.message = 'Not a PDF or image, so it was not sent.';
             }
+            this.items.unshift(item);
         }
-        this.files = [];
-        this.uploading = false;
-    }
-}">
+        this.pump();
+    },
 
-    <!-- Drop Zone -->
-    <div class="drop-zone bg-white dark:bg-gray-800 rounded-lg p-12 text-center transition-colors duration-200"
-         :class="{ 'drag-over': dragOver }"
-         @dragover.prevent="dragOver = true"
-         @dragleave.prevent="dragOver = false"
-         @drop.prevent="dragOver = false; addFiles($event.dataTransfer.files)">
-        <svg class="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                  d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
-        </svg>
-        <p class="mt-4 text-sm text-gray-600 dark:text-gray-400">Drag & drop files here, or</p>
-        <label class="mt-2 inline-block px-4 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-sm font-medium text-gray-700 dark:text-gray-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors duration-200">
-            Browse files
-            <input type="file" multiple class="hidden" @change="addFiles($event.target.files); $event.target.value = ''">
-        </label>
+    async pump() {
+        if (this.running) return;
+        this.running = true;
+        let next;
+        while ((next = [...this.items].reverse().find(i => i.state === 'waiting'))) {
+            await this.send(next);
+        }
+        this.running = false;
+    },
+
+    async send(item) {
+        item.state = 'uploading';
+        const fd = new FormData();
+        fd.append('file', item.file);
+        try {
+            const r = await fetch('/api/v1/documents/upload', {method: 'POST', body: fd, credentials: 'same-origin'});
+            let data = null;
+            try { data = await r.json(); } catch (_) { /* e.g. a proxy's 413 page */ }
+            if (r.ok) { item.state = 'done'; item.file = null; return; }
+            const d = data && data.detail;
+            item.message = Array.isArray(d) ? d.map(e => e.msg).join('; ')
+                : (typeof d === 'string' && d) ? d
+                : r.status === 413 ? 'The file is larger than the server accepts.'
+                : 'The server answered ' + r.status + '. Try again, or check the Logs page.';
+        } catch (e) {
+            item.message = 'The server could not be reached. Check the connection and try again.';
+        }
+        item.state = 'failed';
+    },
+
+    retry(item) { if (item.file) { item.state = 'waiting'; item.message = ''; this.pump(); } },
+    drop(item) { this.items = this.items.filter(i => i !== item); }
+}"
+     @dragover.window.prevent="dragOver = true"
+     @dragleave.window.prevent="if (!$event.relatedTarget) dragOver = false"
+     @drop.window.prevent="dragOver = false; add($event.dataTransfer.files)"
+     @beforeunload.window="if (busy) { $event.preventDefault(); $event.returnValue = ''; }">
+
+    <div class="drop-band" x-show="dragOver" x-cloak aria-hidden="true">
+        <svg><use href="#ui-upload"/></svg> Drop to add
     </div>
 
-    <!-- File List -->
-    <template x-if="files.length > 0">
-        <div class="mt-6">
-            <h2 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Selected files</h2>
-            <ul class="space-y-2">
-                <template x-for="(file, index) in files" :key="file.name + file.size">
-                    <li class="flex items-center justify-between bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md px-4 py-2 transition-colors duration-200">
-                        <div>
-                            <span class="text-sm text-gray-900 dark:text-gray-100" x-text="file.name"></span>
-                            <span class="text-xs text-gray-500 dark:text-gray-400 ml-2" x-text="formatSize(file.size)"></span>
-                        </div>
-                        <button @click="removeFile(index)" class="text-gray-400 hover:text-red-600 dark:hover:text-red-400 text-sm">&times;</button>
-                    </li>
-                </template>
-            </ul>
-            <button @click="uploadAll()" :disabled="uploading"
-                    class="mt-4 px-6 py-2 bg-blue-600 text-white font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 transition-colors duration-200">
-                <span x-show="!uploading">Upload <span x-text="files.length"></span> file(s)</span>
-                <span x-cloak x-show="uploading">Uploading...</span>
-            </button>
-        </div>
-    </template>
+    <header class="page-head">
+        <h1>Add documents</h1>
+    </header>
 
-    <!-- Upload Results -->
-    <template x-if="results.length > 0">
-        <div class="mt-6">
-            <h2 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Results</h2>
-            <ul class="space-y-2">
-                <template x-for="r in results" :key="r.name">
-                    <li class="flex items-center gap-2 text-sm">
-                        <span x-show="r.ok" class="text-green-600 dark:text-green-400">&#10003;</span>
-                        <span x-show="!r.ok" class="text-red-600 dark:text-red-400">&#10007;</span>
-                        <span x-text="r.name" class="text-gray-900 dark:text-gray-100"></span>
-                        <span x-text="r.message" class="text-gray-500 dark:text-gray-400"></span>
-                    </li>
-                </template>
-            </ul>
-            <a href="/ui/search" class="mt-4 inline-block text-sm text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 transition-colors duration-200">View documents &rarr;</a>
+    <div class="dropzone" :class="dragOver && 'over'">
+        <span class="pic xl" data-cat="archive" aria-hidden="true"><svg><use href="#ui-upload"/></svg></span>
+        <div>
+            <p class="dz-title" x-show="dragOver" x-cloak>Drop to add</p>
+            <p class="dz-title dz-fine" x-show="!dragOver">Drop scans anywhere on this page</p>
+            <p class="dz-title dz-coarse" x-show="!dragOver">Add scans and photos</p>
+            <p class="dz-note">PDF or image (PNG, JPG, TIFF, BMP, WebP). Each file goes to the inbox, where MyMemex reads, dates and sorts it.</p>
+            <label class="btn btn-primary">
+                Choose files
+                <input type="file" multiple class="visually-hidden"
+                       accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp,application/pdf,image/*"
+                       @change="add($event.target.files); $event.target.value = ''">
+            </label>
         </div>
-    </template>
+    </div>
+
+    <section class="uploads" x-show="items.length" x-cloak aria-labelledby="uploads-head">
+        <div class="results-head">
+            <h2 class="cond-head" id="uploads-head" aria-live="polite"
+                x-text="busy ? 'Sending · ' + items.filter(i => i.state === 'waiting' || i.state === 'uploading').length + ' to go' : done + ' added this visit'"></h2>
+            <a class="link-btn" href="/ui/search?sort=added" x-show="done && !busy">See recently added</a>
+        </div>
+        <ul class="upload-list">
+            <template x-for="item in items" :key="item.id">
+                <li class="upload" :class="'is-' + item.state">
+                    <span class="pic" data-cat="other" aria-hidden="true"><svg><use href="#pg-doc"/></svg></span>
+                    <div class="main">
+                        <p class="name" x-text="item.name"></p>
+                        <p class="meta">
+                            <span x-text="size(item.size)"></span>
+                            <template x-if="item.state === 'done'"><span> · In the inbox, appears in search once read</span></template>
+                        </p>
+                        <p class="stamp-note" x-show="item.message" x-text="item.message"></p>
+                    </div>
+                    <div class="upload-state">
+                        <span class="stamp wait" x-show="item.state === 'waiting'">Waiting</span>
+                        <span class="stamp wait" x-show="item.state === 'uploading'">Sending…</span>
+                        <span class="stamp ok" x-show="item.state === 'done'">Added</span>
+                        <span class="stamp" x-show="item.state === 'failed'">Not added</span>
+                        <button type="button" class="btn btn-quiet" x-show="item.state === 'failed' && item.file && accepted.includes(ext(item.name))" @click="retry(item)">Try again</button>
+                        <button type="button" class="x-btn" x-show="item.state === 'failed' || item.state === 'waiting'" @click="drop(item)" :aria-label="'Dismiss ' + item.name">
+                            <svg aria-hidden="true"><use href="#ui-x"/></svg>
+                        </button>
+                    </div>
+                </li>
+            </template>
+        </ul>
+    </section>
+
+    <p class="page-foot">Scanning often? <a href="/ui/admin/watch-folders">Watch a folder</a> and new files are picked up without uploading.</p>
 </div>
 {% endblock %}

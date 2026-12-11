@@ -203,7 +203,7 @@ The system rejects the grey admin table with one blue accent, and the dark neon 
 - States as stamps; German number and date formats.
 - Phone-first adaptation: the rail becomes a 56px top bar, filters fold into a closed disclosure.
 
-**Migration status (not part of the system).** The shell (base.html), the search page and the document detail page are migrated. The old documents list is folded into the search page: /ui/ redirects there, and browsing adds State and tag filters, date/added/title order and a Select mode for bulk Read again and Remove. The tags, upload and admin pages still render legacy Tailwind content inside the new shell; Tailwind's runtime CDN and style.css load only to keep them working. The marketing site (website/) is pending: it will adopt this world in Persuade mode with a larger display scale, and its current styling is not part of this system.
+**Migration status (not part of the system).** The shell (base.html), the search page and the document detail page are migrated. The old documents list is folded into the search page: /ui/ redirects there, and browsing adds State and tag filters, date/added/title order and a Select mode for bulk Read again and Remove. The upload and tags pages are migrated. The admin pages still render legacy Tailwind content inside the new shell; Tailwind's runtime CDN and style.css load only to keep them working. The marketing site (website/) is pending: it will adopt this world in Persuade mode with a larger display scale, and its current styling is not part of this system.
 
 **Settled decisions (2026-12-11).** The pictogram set is ten kinds: Insurance, Invoices & receipts, Tax, Health, Contracts, Home & utilities, Bank, Vehicle, Work, plus outlined Other; services/categories.py is the mapping of record, and the classifier/extractor prompts name `vehicle_document` / `vehicle`. Barlow and Barlow Condensed are self-hosted from static/fonts (css/fonts.css, SIL OFL 1.1 in static/fonts/OFL.txt); no font is fetched from a third party. The logo is the archive-box glyph `ui-docs` in a square tile (white on the rail, ink on light grounds; static/favicon.svg).
 
@@ -302,7 +302,7 @@ Square corners everywhere (0px radius): tiles, search box, buttons, chips, stamp
 The centrepiece: a 64px band with a 2px Rule Strong border on Surface. The input is Query type with 20px side padding; a mode select (Words, Words + meaning) sits behind a 1px rule; the submit button is a solid Rule Strong block (white text in light, ground-coloured text in dark), 600 18px, 0 30px. Focus draws a 2px focus outline 2px outside the whole box. Press scales the button to .97 over 120ms. On phones the box is 56px and the button shows the search glyph only. A muted 14px hint line under it shows syntax as Sunken chips (600 13px, 1px 6px). `/` focuses the field from anywhere, or opens search from other pages.
 
 ### Pictogram Tile
-The signature: a square tile filled with the category colour and a white solid glyph. Sizes 28px (20px glyph) in facets, 48px (30px glyph) in result rows, 40px on phones, 64px (40px glyph) in empty states. Unclassified tiles are outlined. Glyph ids follow services/categories.py (`pg-shield`, `pg-bill`, `pg-tax`, `pg-health`, `pg-contract`, `pg-home`, `pg-bank`, `pg-work`, `pg-doc`); UI glyphs (`ui-search`, `ui-docs`, `ui-tag`, `ui-upload`) are drawn on the same grid.
+The signature: a square tile filled with the category colour and a white solid glyph. Sizes 28px (20px glyph) in facets, 48px (30px glyph) in result rows, 40px on phones, 64px (40px glyph) in empty states. Unclassified tiles are outlined. Glyph ids follow services/categories.py (`pg-shield`, `pg-bill`, `pg-tax`, `pg-health`, `pg-contract`, `pg-home`, `pg-bank`, `pg-work`, `pg-car`, `pg-doc`); UI glyphs (`ui-search`, `ui-docs`, `ui-tag`, `ui-upload`, `ui-x`) are drawn on the same grid. The archive tile (Rule Strong fill) appears only alone, in empty states and the drop zone, never repeated down a list, where it would read as Tax.
 
 ### Result Row
 A three-column grid: 48px pictogram, fluid text, right-aligned date, 20px column gap, 18px vertical padding, a 1px rule below. Text column: Title link (the whole row is its hit area through a stretched `::after`), sender line with page info, a facts line of amounts and a reference separated by muted middots, and a two-line clamped snippet with Highlighter marks. The date column shows the Date Figure; when the date is not the document's own it turns weak (muted, 500) and names its source ("File date · no document date"). Hover underlines the title; keyboard focus outlines the entire row 4px out.
@@ -324,6 +324,18 @@ A 64px plot above a 2px Rule Strong baseline: one 7px dot per document at its tr
 
 ### Rail Navigation
 Program-blue rail. The brand is a 36px white square holding the program-blue glyph plus the wordmark. Links are 16px 500 Rail Muted with 18px glyphs and 9px 24px padding; hover lifts to white on 6% white; the current page is Program Blue Active, white, 600. An "Admin" group label in condensed caps separates admin links. The foot shows status (green, amber or red 8px dot, document count, queue state, connected model) above a rule with the user and theme toggle (36px icon buttons).
+
+### Page Head
+Pages without a search bar open with an h1 in Barlow Condensed 600, 34px (30px on phones), 0.01em, optionally followed by a 15px muted meta line. Content pages sit in an 880px column.
+
+### Drop Zone
+A 2px dashed Rule Strong frame on Surface with the 64px archive tile holding the upload glyph, a 24px 600 title, a note naming the accepted types and a primary "Choose files" button. The whole window accepts drops: while a file is dragged the frame turns solid focus on a 10% focus tint and a fixed focus band at the foot says "Drop to add". Touch screens get a title without the word drop.
+
+### Upload Row
+40px outlined unclassified tile, file name (600) and size, and a state stamp: Waiting and Sending… in muted, Added in ink (the ok variant: Rule Strong border, ink text), Not added in red with the reason as a red note and Try again where it can help. Files upload as soon as they are added; leaving the page while some are still sending asks first.
+
+### Tag Row
+Hairline-separated rows under a 2px Rule Strong rule: the tag name (18px 600, a link to the library filtered to it), the document count over a 4px ink bar to scale (the facet device, in ink because tags are not categories), and a quiet 40px × button (44px on phones, red on hover) that opens the inline confirm ("Untag 3 documents? They stay in the archive." / Remove / Keep), focus on Keep and back to × on Escape.
 
 ### Pager, Toast, Error Box, Empty State
 Pager links are 2px Rule Strong outlined blocks, 600 ink, 6px 16px, pressing to .97. The toast is a square Ink block bottom-right, 15px 500, 12px 16px; the error variant is Stamp Red with white text; it clears after 4 seconds or on click. The error box is a 2px Stamp Red frame (16px 20px) leading with a stamp. Empty states are a 60ch column with a 64px tile, a condensed 30px headline and linked next steps.
