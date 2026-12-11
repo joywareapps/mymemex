@@ -1,248 +1,77 @@
 ---
 import Layout from '../layouts/Layout.astro';
 
-const checkIcon = `<svg class="w-4 h-4 text-emerald-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>`;
+const demo = 'https://mymemex.app/ui/';
+const github = 'https://github.com/joywareapps/mymemex';
+
+const done = [
+  ['M1', 'Project skeleton, command line, configuration'],
+  ['M2', 'Watch folders and duplicate detection'],
+  ['M3', 'Text extraction and passages'],
+  ['M4', 'REST API and word search'],
+  ['M5', 'OCR with Tesseract'],
+  ['M6', 'Meaning search with local embeddings'],
+  ['M6.5', 'Shared service layer'],
+  ['M7', 'MCP server'],
+  ['M7.5', 'OpenClaw skill'],
+  ['M8', 'Web app'],
+  ['M9', 'Automatic tagging'],
+  ['M9.5', 'Amounts and dates read out of documents'],
+  ['M10', 'Docker images and deployment'],
+  ['M11', 'Admin pages and household members'],
+  ['M12', 'Sign-in with several users'],
+  ['M12.5', 'Pause AI processing, filing by tag rules'],
+  ['M12.7', 'Multi-page image scans, reliability'],
+];
 ---
 
-<Layout title="Roadmap - MyMemex">
-  <!-- Header -->
-  <section class="py-16 border-b border-slate-800">
-    <div class="max-w-6xl mx-auto px-6 text-center">
-      <h1 class="text-4xl md:text-5xl font-bold mb-4">
-        Roadmap
-      </h1>
-      <p class="text-xl text-slate-400 max-w-2xl mx-auto">
-        Progressive milestones for fastest time-to-value. Each phase delivers usable functionality.
-      </p>
+<Layout title="Roadmap · MyMemex" current="roadmap" description="What MyMemex can do today and what comes next: chat with citations and a cloud OCR fallback.">
+  <div class="wrap">
+    <header class="page-head">
+      <h1 class="display">Roadmap</h1>
+      <p class="lede">Each milestone ships something usable on its own. Seventeen are done; this is what comes next.</p>
+    </header>
+
+    <section class="group" aria-labelledby="next-title">
+      <header>
+        <h2 class="h2" id="next-title">Next</h2>
+        <p>Plans, not promises: the order can change.</p>
+      </header>
+      <ul class="next-up">
+        <li>
+          <h3 class="h3">M13 · Chat with citations <span class="stamp">Next</span></h3>
+          <ul>
+            <li>Ask questions in the web app and get answers that cite the document and page</li>
+            <li>Conversations kept between visits</li>
+            <li>Works with a local model, no cloud needed</li>
+          </ul>
+        </li>
+        <li>
+          <h3 class="h3">M14 · Cloud OCR fallback <span class="stamp wait">Planned</span></h3>
+          <ul>
+            <li>An optional cloud service for scans Tesseract cannot read</li>
+            <li>Switched on per folder, so sensitive folders stay local</li>
+          </ul>
+        </li>
+      </ul>
+    </section>
+
+    <section class="group" aria-labelledby="done-title">
+      <header>
+        <h2 class="h2" id="done-title">Done</h2>
+        <p>From the first command line to the web app you can try in the demo.</p>
+      </header>
+      <table class="milestones">
+        <caption class="visually-hidden">Completed milestones</caption>
+        <thead><tr><th scope="col">Milestone</th><th scope="col">What it added</th></tr></thead>
+        <tbody>{done.map(([m, d]) => <tr><td>{m}</td><td>{d}</td></tr>)}</tbody>
+      </table>
+    </section>
+
+    <div class="page-cta">
+      <a class="btn" href={demo}>Try the live demo</a>
+      <a href="/features">See all features</a>
+      <a href={`${github}/issues`}>Suggest something on GitHub</a>
     </div>
-  </section>
-
-  <!-- Current Status -->
-  <section class="py-16">
-    <div class="max-w-6xl mx-auto px-6">
-      <div class="bg-gradient-to-r from-emerald-500/10 to-cyan-500/10 border border-emerald-500/20 rounded-xl p-8 mb-12">
-        <div class="flex items-center gap-4 mb-4">
-          <div class="w-12 h-12 bg-emerald-500/20 rounded-lg flex items-center justify-center">
-            <svg class="w-6 h-6 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-            </svg>
-          </div>
-          <div>
-            <h2 class="text-2xl font-bold">Current Status</h2>
-            <p class="text-slate-400">M1–M12 Complete — Production Ready</p>
-          </div>
-        </div>
-        <div class="grid md:grid-cols-3 gap-4 mb-4">
-          <div class="bg-slate-900/50 rounded-lg p-4">
-            <div class="text-sm text-slate-400 mb-1">Phase</div>
-            <div class="text-lg font-semibold text-emerald-400">M1–M12 Complete</div>
-          </div>
-          <div class="bg-slate-900/50 rounded-lg p-4">
-            <div class="text-sm text-slate-400 mb-1">Next Milestone</div>
-            <div class="text-lg font-semibold text-cyan-400">M13: Chat Interface</div>
-          </div>
-          <div class="bg-slate-900/50 rounded-lg p-4">
-            <div class="text-sm text-slate-400 mb-1">Tests</div>
-            <div class="text-lg font-semibold text-emerald-400">202 passing</div>
-          </div>
-        </div>
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-          <div class="bg-slate-900/30 rounded-lg p-3">
-            <span class="text-slate-400">MCP Tools:</span> <span class="font-semibold text-emerald-400">13 tools</span>
-          </div>
-          <div class="bg-slate-900/30 rounded-lg p-3">
-            <span class="text-slate-400">Docker:</span> <span class="font-semibold text-emerald-400">ghcr.io ready</span>
-          </div>
-          <div class="bg-slate-900/30 rounded-lg p-3">
-            <span class="text-slate-400">Auth:</span> <span class="font-semibold">JWT + bcrypt</span>
-          </div>
-          <div class="bg-slate-900/30 rounded-lg p-3">
-            <span class="text-slate-400">GitHub:</span> <span class="font-semibold">joywareapps/mymemex</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Core Features Complete -->
-      <h2 class="text-2xl font-bold mb-8 text-emerald-400">Core Features Complete ✅</h2>
-
-      <div class="grid md:grid-cols-2 gap-6 mb-12">
-        <div class="border border-emerald-500/20 rounded-xl p-6 bg-gradient-to-br from-emerald-500/5 to-transparent">
-          <h3 class="text-lg font-semibold mb-3 flex items-center gap-2">
-            <svg class="w-5 h-5 text-emerald-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-            Document Processing
-          </h3>
-          <ul class="space-y-2 text-slate-400 text-sm">
-            <li>• PDF text extraction (PyMuPDF)</li>
-            <li>• OCR for scanned documents (Tesseract)</li>
-            <li>• Multi-page image sequence grouping</li>
-            <li>• Auto-classification &amp; structured extraction via LLM</li>
-          </ul>
-        </div>
-
-        <div class="border border-emerald-500/20 rounded-xl p-6 bg-gradient-to-br from-emerald-500/5 to-transparent">
-          <h3 class="text-lg font-semibold mb-3 flex items-center gap-2">
-            <svg class="w-5 h-5 text-emerald-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-            Search & Discovery
-          </h3>
-          <ul class="space-y-2 text-slate-400 text-sm">
-            <li>• Keyword search (FTS5)</li>
-            <li>• Semantic search (Ollama + ChromaDB)</li>
-            <li>• Hybrid search with RRF merge</li>
-            <li>• Filter by tags, category, date</li>
-          </ul>
-        </div>
-
-        <div class="border border-emerald-500/20 rounded-xl p-6 bg-gradient-to-br from-emerald-500/5 to-transparent">
-          <h3 class="text-lg font-semibold mb-3 flex items-center gap-2">
-            <svg class="w-5 h-5 text-emerald-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-            Interfaces
-          </h3>
-          <ul class="space-y-2 text-slate-400 text-sm">
-            <li>• REST API (FastAPI)</li>
-            <li>• MCP Server (Claude Desktop, OpenClaw)</li>
-            <li>• Web UI (HTMX + Alpine.js)</li>
-            <li>• CLI (Typer)</li>
-          </ul>
-        </div>
-
-        <div class="border border-emerald-500/20 rounded-xl p-6 bg-gradient-to-br from-emerald-500/5 to-transparent">
-          <h3 class="text-lg font-semibold mb-3 flex items-center gap-2">
-            <svg class="w-5 h-5 text-emerald-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-            Intelligence & Organisation
-          </h3>
-          <ul class="space-y-2 text-slate-400 text-sm">
-            <li>• Auto-tagging with confidence thresholds</li>
-            <li>• Structured extraction (amounts, dates)</li>
-            <li>• Tag-based automatic filing rules</li>
-            <li>• Aggregation queries ("tax paid 2024?")</li>
-          </ul>
-        </div>
-
-        <div class="border border-emerald-500/20 rounded-xl p-6 bg-gradient-to-br from-emerald-500/5 to-transparent">
-          <h3 class="text-lg font-semibold mb-3 flex items-center gap-2">
-            <svg class="w-5 h-5 text-emerald-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-            Users & Access Control
-          </h3>
-          <ul class="space-y-2 text-slate-400 text-sm">
-            <li>• JWT auth with bcrypt passwords</li>
-            <li>• Optional auth (single-user mode)</li>
-            <li>• Document ownership &amp; user-aware tagging</li>
-            <li>• Role-based admin access</li>
-          </ul>
-        </div>
-      </div>
-
-      <!-- Upcoming Milestones -->
-      <h2 class="text-2xl font-bold mt-16 mb-8 text-cyan-400">Upcoming Milestones</h2>
-
-      <div class="space-y-6">
-        <!-- M13 -->
-        <div class="border border-cyan-500/30 rounded-xl p-6 bg-gradient-to-r from-cyan-500/5 to-transparent">
-          <div class="flex items-center gap-4 mb-4">
-            <div class="w-10 h-10 bg-cyan-500/20 rounded-lg flex items-center justify-center">
-              <span class="text-cyan-400 font-bold">M13</span>
-            </div>
-            <div>
-              <h3 class="text-xl font-semibold">Chat Interface <span class="ml-2 px-2 py-1 bg-yellow-500/20 text-yellow-400 rounded text-xs font-semibold">NEXT UP</span></h3>
-              <p class="text-slate-400">Built-in RAG chat with citations — for users who want a self-contained experience</p>
-            </div>
-          </div>
-          <div class="ml-14">
-            <ul class="space-y-2 text-slate-400">
-              <li>• Natural language questions with sourced answers</li>
-              <li>• Citations linked to document and page</li>
-              <li>• Conversation history persisted across sessions</li>
-              <li>• Works with local Ollama (no cloud required)</li>
-            </ul>
-            <div class="mt-4">
-              <span class="px-3 py-1 bg-cyan-500/20 text-cyan-400 rounded-full text-sm font-medium">~1-2 weeks</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- M14 -->
-        <div class="grid md:grid-cols-2 gap-4">
-          <div class="border border-slate-800 rounded-xl p-5">
-            <div class="text-sm font-semibold text-slate-300 mb-2">M14: Cloud OCR Fallback</div>
-            <p class="text-slate-400 text-sm">AWS Textract/Google Vision fallback for difficult scanned documents. Privacy controls per directory.</p>
-            <p class="text-slate-500 text-xs mt-2">~3-4 days</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Completed Milestones Summary -->
-      <h2 class="text-2xl font-bold mt-16 mb-8 text-emerald-400">Completed Milestones</h2>
-
-      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div class="bg-slate-900/50 rounded-lg p-4 border border-emerald-500/10">
-          <span class="text-emerald-400 font-bold">M1</span>
-          <span class="text-slate-300 ml-2">Project Skeleton, CLI, Config</span>
-        </div>
-        <div class="bg-slate-900/50 rounded-lg p-4 border border-emerald-500/10">
-          <span class="text-emerald-400 font-bold">M2</span>
-          <span class="text-slate-300 ml-2">File Watching, Deduplication</span>
-        </div>
-        <div class="bg-slate-900/50 rounded-lg p-4 border border-emerald-500/10">
-          <span class="text-emerald-400 font-bold">M3</span>
-          <span class="text-slate-300 ml-2">Text Extraction, Chunking</span>
-        </div>
-        <div class="bg-slate-900/50 rounded-lg p-4 border border-emerald-500/10">
-          <span class="text-emerald-400 font-bold">M4</span>
-          <span class="text-slate-300 ml-2">REST API, Keyword Search</span>
-        </div>
-        <div class="bg-slate-900/50 rounded-lg p-4 border border-emerald-500/10">
-          <span class="text-emerald-400 font-bold">M5</span>
-          <span class="text-slate-300 ml-2">OCR (Tesseract)</span>
-        </div>
-        <div class="bg-slate-900/50 rounded-lg p-4 border border-emerald-500/10">
-          <span class="text-emerald-400 font-bold">M6</span>
-          <span class="text-slate-300 ml-2">Semantic Search (Ollama)</span>
-        </div>
-        <div class="bg-slate-900/50 rounded-lg p-4 border border-emerald-500/10">
-          <span class="text-emerald-400 font-bold">M6.5</span>
-          <span class="text-slate-300 ml-2">Service Layer</span>
-        </div>
-        <div class="bg-slate-900/50 rounded-lg p-4 border border-emerald-500/10">
-          <span class="text-emerald-400 font-bold">M7</span>
-          <span class="text-slate-300 ml-2">MCP Server (13 tools)</span>
-        </div>
-        <div class="bg-slate-900/50 rounded-lg p-4 border border-emerald-500/10">
-          <span class="text-emerald-400 font-bold">M7.5</span>
-          <span class="text-slate-300 ml-2">OpenClaw Skill</span>
-        </div>
-        <div class="bg-slate-900/50 rounded-lg p-4 border border-emerald-500/10">
-          <span class="text-emerald-400 font-bold">M8</span>
-          <span class="text-slate-300 ml-2">Web UI</span>
-        </div>
-        <div class="bg-slate-900/50 rounded-lg p-4 border border-emerald-500/10">
-          <span class="text-emerald-400 font-bold">M9</span>
-          <span class="text-slate-300 ml-2">Auto-Tagging</span>
-        </div>
-        <div class="bg-slate-900/50 rounded-lg p-4 border border-emerald-500/10">
-          <span class="text-emerald-400 font-bold">M9.5</span>
-          <span class="text-slate-300 ml-2">Structured Extraction</span>
-        </div>
-        <div class="bg-slate-900/50 rounded-lg p-4 border border-emerald-500/10">
-          <span class="text-emerald-400 font-bold">M10</span>
-          <span class="text-slate-300 ml-2">Deployment & Distribution</span>
-        </div>
-        <div class="bg-slate-900/50 rounded-lg p-4 border border-emerald-500/10">
-          <span class="text-emerald-400 font-bold">M11</span>
-          <span class="text-slate-300 ml-2">Admin Panel & User Context</span>
-        </div>
-        <div class="bg-slate-900/50 rounded-lg p-4 border border-emerald-500/10">
-          <span class="text-emerald-400 font-bold">M12</span>
-          <span class="text-slate-300 ml-2">Multi-User Auth</span>
-        </div>
-        <div class="bg-slate-900/50 rounded-lg p-4 border border-emerald-500/10">
-          <span class="text-emerald-400 font-bold">M12.5</span>
-          <span class="text-slate-300 ml-2">AI Pause/Resume, Tag Routing</span>
-        </div>
-        <div class="bg-slate-900/50 rounded-lg p-4 border border-emerald-500/10">
-          <span class="text-emerald-400 font-bold">M12.7</span>
-          <span class="text-slate-300 ml-2">Multi-Page Images, Reliability</span>
-        </div>
-      </div>
-    </div>
-  </section>
+  </div>
 </Layout>

@@ -1,97 +1,78 @@
 ---
-import '../styles/global.css'
+import '../styles/site.css';
+import Pictograms from '../components/Pictograms.astro';
 
 interface Props {
   title: string;
   description?: string;
+  current?: 'features' | 'roadmap';
 }
 
-const { title, description = "MyMemex - Your AI Document Memory" } = Astro.props;
+const {
+  title,
+  description = 'MyMemex reads your scans and PDFs, sorts them, pulls out dates and amounts and finds any document in seconds. Self-hosted: nothing leaves your machine.',
+  current,
+} = Astro.props;
+const demo = 'https://mymemex.app/ui/';
+const github = 'https://github.com/joywareapps/mymemex';
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#14213d" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" href="/fonts/barlow-400-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/barlow-condensed-700-latin.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
   </head>
-  <body class="bg-slate-950 text-slate-100 min-h-screen">
-    <!-- Navigation -->
-    <nav class="fixed top-0 left-0 right-0 z-50 bg-slate-950/80 backdrop-blur-md border-b border-slate-800">
-      <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-        <a href="/" class="flex items-center gap-2 text-xl font-bold">
-          <svg class="w-8 h-8 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <circle cx="12" cy="12" r="3"></circle>
-            <circle cx="12" cy="12" r="8" stroke-dasharray="4 4"></circle>
-            <path d="M12 1v3"></path>
-            <path d="M12 20v3"></path>
-            <path d="M1 12h3"></path>
-            <path d="M20 12h3"></path>
-            <path d="M4.93 4.93l2.12 2.12"></path>
-            <path d="M16.95 16.95l2.12 2.12"></path>
-            <path d="M4.93 19.07l2.12-2.12"></path>
-            <path d="M16.95 7.05l2.12-2.12"></path>
-          </svg>
-          <span class="bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">MyMemex</span>
+  <body>
+    <Pictograms />
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="topbar">
+      <div class="wrap">
+        <a class="wordmark" href="/" aria-label="MyMemex home">
+          <span class="tile" aria-hidden="true"><svg><use href="#ui-docs" /></svg></span>MyMemex
         </a>
-        <div class="hidden md:flex items-center gap-8">
-          <a href="/features" class="text-slate-400 hover:text-white transition-colors">Features</a>
-          <a href="/architecture" class="text-slate-400 hover:text-white transition-colors">Architecture</a>
-          <a href="/roadmap" class="text-slate-400 hover:text-white transition-colors">Roadmap</a>
-          <a href="https://github.com/joywareapps/mymemex" class="text-slate-400 hover:text-white transition-colors flex items-center gap-1">
-            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
-            GitHub
-          </a>
-        </div>
-        <button class="md:hidden text-slate-400" id="menu-toggle">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
-          </svg>
-        </button>
+        <nav class="topnav" aria-label="Main">
+          <a href="/features" aria-current={current === 'features' ? 'page' : undefined}>Features</a>
+          <a href="/roadmap" aria-current={current === 'roadmap' ? 'page' : undefined}>Roadmap</a>
+          <a href={github}>GitHub</a>
+          <a class="btn-light" href={demo}>Try the demo</a>
+        </nav>
+        <details class="menu">
+          <summary aria-label="Menu"><svg aria-hidden="true"><use href="#ui-menu" /></svg></summary>
+          <nav class="menu-panel" aria-label="Main">
+            <a href="/features">Features</a>
+            <a href="/roadmap">Roadmap</a>
+            <a href={github}>GitHub</a>
+            <a class="btn-light" href={demo}>Try the demo</a>
+          </nav>
+        </details>
       </div>
-      <!-- Mobile menu -->
-      <div class="hidden md:hidden bg-slate-900 border-b border-slate-800" id="mobile-menu">
-        <div class="px-6 py-4 flex flex-col gap-4">
-          <a href="/features" class="text-slate-400 hover:text-white transition-colors">Features</a>
-          <a href="/architecture" class="text-slate-400 hover:text-white transition-colors">Architecture</a>
-          <a href="/roadmap" class="text-slate-400 hover:text-white transition-colors">Roadmap</a>
-          <a href="https://github.com/joywareapps/mymemex" class="text-slate-400 hover:text-white transition-colors">GitHub</a>
-        </div>
-      </div>
-    </nav>
+    </header>
 
-    <!-- Main Content -->
-    <main class="pt-20">
+    <main id="main">
       <slot />
     </main>
 
-    <!-- Footer -->
-    <footer class="border-t border-slate-800 mt-20">
-      <div class="max-w-6xl mx-auto px-6 py-12">
-        <div class="flex flex-col md:flex-row justify-between items-center gap-6">
-          <div class="flex items-center gap-2 text-slate-400">
-            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <circle cx="12" cy="12" r="3"></circle>
-              <circle cx="12" cy="12" r="8" stroke-dasharray="4 4"></circle>
-            </svg>
-            <span>MyMemex</span>
-          </div>
-          <div class="flex items-center gap-6 text-sm text-slate-500">
-            <span>© 2026 Joyware Apps</span>
-            <a href="https://joywareapps.com" class="hover:text-slate-300 transition-colors">joywareapps.com</a>
-          </div>
-        </div>
+    <footer class="footer">
+      <div class="wrap">
+        <a class="wordmark" href="/" aria-label="MyMemex home">
+          <span class="tile" aria-hidden="true"><svg><use href="#ui-docs" /></svg></span>MyMemex
+        </a>
+        <span>Open source under AGPL v3 · © 2026 Joyware Apps</span>
+        <nav aria-label="Footer">
+          <a href="/features">Features</a>
+          <a href="/roadmap">Roadmap</a>
+          <a href={github}>GitHub</a>
+          <a href="https://joywareapps.com">joywareapps.com</a>
+        </nav>
       </div>
     </footer>
-
-    <script>
-      document.getElementById('menu-toggle')?.addEventListener('click', () => {
-        document.getElementById('mobile-menu')?.classList.toggle('hidden');
-      });
-    </script>
   </body>
 </html>

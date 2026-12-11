@@ -1,264 +1,258 @@
 ---
 import Layout from '../layouts/Layout.astro';
 
-const tagline = "For 80 years it was science fiction. Now, it's yours.";
-const subtitle = "The memex, reborn for AI";
+const demoSearch = 'https://mymemex.app/ui/search';
+// Searches that return results on the public demo's sample documents.
+const tries = ['invoice', 'tax', '2024'];
+const github = 'https://github.com/joywareapps/mymemex';
+const dockerRun = 'docker run -d -p 8000:8000 -v mymemex-data:/var/lib/mymemex ghcr.io/joywareapps/mymemex:latest';
+
+// Synthetic sample archive (fictional senders), shown in the "Find" section.
+const kinds = [
+  { cat: 'insurance', icon: 'pg-shield', label: 'Insurance', n: 2 },
+  { cat: 'health', icon: 'pg-health', label: 'Health', n: 1 },
+  { cat: 'vehicle', icon: 'pg-car', label: 'Vehicle', n: 1 },
+  { cat: 'tax', icon: 'pg-tax', label: 'Tax', n: 1 },
+  { cat: 'bank', icon: 'pg-bank', label: 'Bank', n: 1 },
+];
+const rows = [
+  { cat: 'health', icon: 'pg-health', title: 'Beitragsbescheinigung 2025', meta: 'Hanse Krankenkasse · page 1 of 2', facts: [['Contributions', '4.318,56 €']], snip: ['Beiträge zur Kranken- und Pflege', 'versicherung', ' für das Jahr 2025'], date: '14.01.2026' },
+  { cat: 'insurance', icon: 'pg-shield', title: 'Wohngebäudeversicherung · Beitragsrückerstattung', meta: 'Elbe Versicherung AG · page 1 of 1', facts: [['Refund', '87,40 €']], snip: ['Rückerstattung aus Ihrer Wohngebäude', 'versicherung', ' für 2025'], date: '20.11.2025' },
+  { cat: 'tax', icon: 'pg-tax', title: 'Einkommensteuerbescheid 2024', meta: 'Finanzamt Nordstadt · page 1 of 4', facts: [['Refund', '1.284,00 €']], snip: ['Vorsorgeaufwendungen (', 'Versicherung', 'en): 4.960 €'], date: '03.09.2025' },
+  { cat: 'insurance', icon: 'pg-shield', title: 'Hausratversicherung · Nachtrag zum Versicherungsschein', meta: 'Nordlicht Versicherung · page 1 of 2', facts: [['Deductible', '150,00 €'], ['', '518-22093']], snip: ['Neue ', 'Versicherung', 'ssumme 65.000 EUR ab 01.04.2025'], date: '18.03.2025' },
+  { cat: 'bank', icon: 'pg-bank', title: 'Kontoauszug Februar 2025', meta: 'Stadtsparkasse Nordstadt · page 2 of 3', facts: [['Direct debit', '642,80 €']], snip: ['Lastschrift Rheinland ', 'Versicherung', ' KH-2291-7741'], date: '03.03.2025' },
+  { cat: 'vehicle', icon: 'pg-car', title: 'Kfz-Versicherung · Beitragsrechnung 2025', meta: 'Rheinland Versicherung · page 1 of 2', facts: [['Premium', '642,80 €'], ['due', '01.03.2025']], snip: ['Kfz-Haftpflicht- und Vollkasko', 'versicherung', ' 2025'], date: '12.02.2025' },
+];
+const taxYears = [
+  ['2020', 1, '4.912,40 €'],
+  ['2021', 1, '5.230,10 €'],
+  ['2022', 1, '5.488,00 €'],
+  ['2023', 1, '5.876,25 €'],
+  ['2024', 1, '6.102,80 €'],
+];
 ---
 
-<Layout title="MyMemex - Your AI Document Memory">
-  <!-- Hero -->
-  <section class="min-h-screen flex items-center justify-center px-6 relative overflow-hidden">
-    <!-- Background decoration -->
-    <div class="absolute inset-0 bg-gradient-to-b from-emerald-500/5 via-transparent to-transparent"></div>
-    <div class="absolute top-20 left-10 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl"></div>
-    <div class="absolute bottom-20 right-10 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl"></div>
-    
-    <div class="max-w-4xl mx-auto text-center relative z-10">
-      <!-- Logo -->
-      <div class="mb-8 flex justify-center">
-        <div class="w-20 h-20 bg-gradient-to-br from-emerald-500/20 to-cyan-500/20 rounded-2xl flex items-center justify-center border border-emerald-500/30">
-          <svg class="w-12 h-12 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <circle cx="12" cy="12" r="3"></circle>
-            <circle cx="12" cy="12" r="8" stroke-dasharray="4 4"></circle>
-            <path d="M12 1v3"></path>
-            <path d="M12 20v3"></path>
-            <path d="M1 12h3"></path>
-            <path d="M20 12h3"></path>
-            <path d="M4.93 4.93l2.12 2.12"></path>
-            <path d="M16.95 16.95l2.12 2.12"></path>
-            <path d="M4.93 19.07l2.12-2.12"></path>
-            <path d="M16.95 7.05l2.12-2.12"></path>
-          </svg>
+<Layout title="MyMemex · every paper you keep, found in seconds">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="wrap">
+      <h1 class="display" id="hero-title">Every letter you keep, found in seconds. On your own server.</h1>
+      <p class="lede">MyMemex reads your scans and PDFs, sorts them into kinds, pulls out dates and amounts and answers what you ask. It runs on your own hardware, and nothing leaves it unless you say so.</p>
+
+      <figure class="journey" aria-label="How one letter goes from a scan to a search result">
+        <div class="scan-cell">
+          <div class="scan" aria-hidden="true">
+            <span class="from">Hanse Krankenkasse · Postfach 10 20 30 · 20095 Hamburg</span>
+            <span class="subj">Bescheinigung über gezahlte Beiträge 2025</span>
+            Sehr geehrte Frau Schmidt,<br />
+            hiermit bescheinigen wir Ihnen die im Jahr 2025 gezahlten Beiträge zur Kranken- und Pflegeversicherung in Höhe von <span class="amt">4.318,56 EUR</span>.
+            Bitte bewahren Sie diese Bescheinigung für Ihre Einkommensteuererklärung auf.
+          </div>
+          <span class="scan-label">A scanned letter (sample)</span>
         </div>
-      </div>
-
-      <!-- Brand -->
-      <h1 class="text-6xl md:text-8xl font-bold mb-4">
-        <span class="bg-gradient-to-r from-emerald-400 via-cyan-400 to-emerald-400 bg-clip-text text-transparent">MyMemex</span>
-      </h1>
-      
-      <!-- Tagline -->
-      <p class="text-xl md:text-2xl text-slate-300 mb-4 font-light">
-        {tagline}
-      </p>
-      
-      <p class="text-lg text-slate-500 mb-8">
-        {subtitle} — <a href="https://en.wikipedia.org/wiki/Memex" target="_blank" rel="noopener" class="text-cyan-400 hover:text-cyan-300 transition-colors border-b border-cyan-400/30 hover:border-cyan-300">What's a memex?</a>
-      </p>
-
-      <!-- Quote -->
-      <blockquote class="max-w-2xl mx-auto mb-12 p-6 bg-slate-900/50 border border-slate-800 rounded-xl">
-        <p class="text-slate-400 italic mb-3">
-          "Thus science may implement the ways in which man produces, stores, and consults the record of the race."
-        </p>
-        <cite class="text-slate-500 text-sm not-italic">
-          — <span class="text-emerald-400">Vannevar Bush</span>, As We May Think (1945)
-        </cite>
-      </blockquote>
-
-      <!-- Status -->
-      <div class="mb-12">
-        <span class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-500/10 border border-emerald-500/30 rounded-full text-emerald-400 text-sm">
-          <span class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></span>
-          M1–M12 Complete — Production Ready
-        </span>
-      </div>
-
-      <!-- What's here -->
-      <div class="grid md:grid-cols-2 gap-6 max-w-2xl mx-auto mb-12">
-        <div class="p-6 bg-slate-900/50 border border-slate-800 rounded-xl text-left">
-          <div class="text-2xl mb-2">🐳</div>
-          <h3 class="text-lg font-semibold mb-2">Self-Hosted, Open Source</h3>
-          <p class="text-slate-400 text-sm">
-            Run it on your own hardware with Docker. Full AI pipeline, multi-user auth,
-            tag-based filing. Your documents, your control.
-          </p>
+        <div class="steps">
+          <div class="step"><span class="stamp">Read</span><span>Text recognised, even from a phone photo</span></div>
+          <svg class="arrow" aria-hidden="true"><use href="#ui-arrow" /></svg>
+          <div class="step"><span class="stamp">Sorted</span><span>Kind, sender, date, amount</span></div>
+          <svg class="arrow" aria-hidden="true"><use href="#ui-arrow" /></svg>
+          <div class="step"><span class="stamp">Filed</span><span>Into <span class="mono path">Archiv/2025/ Gesundheit</span></span></div>
         </div>
-
-        <div class="p-6 bg-slate-900/50 border border-slate-800 rounded-xl text-left">
-          <div class="text-2xl mb-2">🤖</div>
-          <h3 class="text-lg font-semibold mb-2">Talk to Your Documents</h3>
-          <p class="text-slate-400 text-sm">
-            Connect Claude Desktop or any MCP client and ask questions, search, tag,
-            and aggregate data across your entire archive.
-          </p>
+        <div class="result-cell">
+          <p class="sh">You search “Krankenkasse 2025”</p>
+          <div class="row">
+            <span class="pic md" data-cat="health"><svg aria-hidden="true"><use href="#pg-health" /></svg></span>
+            <div class="body">
+              <div class="title">Beitragsbescheinigung 2025</div>
+              <div class="meta">Hanse <mark>Krankenkasse</mark> · page 1 of 2</div>
+              <div class="facts">Contributions <b>4.318,56 €</b></div>
+            </div>
+            <span class="date">14.01.2026</span>
+          </div>
         </div>
-      </div>
+      </figure>
 
-      <!-- Email Signup -->
-      <div class="max-w-md mx-auto">
-        <p class="text-slate-400 mb-4">Get notified when MyMemex launches:</p>
-        <form id="signup-form" class="flex flex-col sm:flex-row gap-3">
-          <input 
-            type="email" 
-            name="email" 
-            id="email-input"
-            required
-            placeholder="your@email.com"
-            class="flex-1 px-4 py-3 bg-slate-900 border border-slate-700 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors"
-          />
-          <button 
-            type="submit"
-            id="submit-button"
-            class="px-6 py-3 bg-gradient-to-r from-emerald-500 to-cyan-500 text-white font-semibold rounded-lg hover:from-emerald-400 hover:to-cyan-400 transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <span id="button-text">Notify Me</span>
-          </button>
+      <div class="cta">
+      <div class="cta-line">
+        <form class="demo-search" action={demoSearch} method="get" role="search">
+          <label class="visually-hidden" for="q-hero">Search the live demo</label>
+          <input id="q-hero" name="q" type="search" placeholder="Try a search, e.g. invoice" autocomplete="off" />
+          <button type="submit"><svg aria-hidden="true"><use href="#ui-search" /></svg>Search the live demo</button>
         </form>
-        <!-- Cloudflare Turnstile -->
-        <div class="flex justify-center mt-3">
-          <div class="cf-turnstile" data-sitekey="0x4AAAAAACfMaYe182RfVGDN" data-theme="dark"></div>
-        </div>
-        <p class="text-slate-600 text-xs mt-3 text-center" id="form-message">
-          No spam. Just launch updates and major announcements.
-        </p>
+        <p class="alt">or <a href="#install">install it with Docker</a></p>
       </div>
-
-      <!-- Try Demo / GitHub -->
-      <div class="mt-12 flex flex-col sm:flex-row items-center justify-center gap-4 text-sm">
-        <a href="https://mymemex.app/ui/" target="_blank" rel="noopener"
-           class="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-cyan-500 text-white font-semibold rounded-lg hover:from-emerald-400 hover:to-cyan-400 transition-all shadow-lg shadow-emerald-500/20">
-          Try the Live Demo →
-        </a>
-        <a href="https://github.com/joywareapps/mymemex" target="_blank" rel="noopener"
-           class="px-5 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-slate-300 hover:bg-slate-700 transition-colors">
-          Star on GitHub
-        </a>
+      <p class="cta-note">Opens the read-only demo: 48 English sample files on the previous version of the app. No sign-up. Try
+        {tries.map((t, i) => <>{i > 0 && ', '}<a href={`${demoSearch}?q=${encodeURIComponent(t)}`}>{t}</a></>)}.
+      </p>
       </div>
-      <p class="mt-3 text-slate-600 text-xs">Demo is read-only with sample documents — no sign-up needed.</p>
     </div>
   </section>
 
-  <!-- Features Preview -->
-  <section class="py-20 px-6 border-t border-slate-800">
-    <div class="max-w-6xl mx-auto">
-      <h2 class="text-3xl font-bold text-center mb-12">
-        <span class="bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">Power Your Archive</span>
-      </h2>
-      
-      <div class="grid md:grid-cols-3 gap-8">
-        <div class="text-center">
-          <div class="w-14 h-14 mx-auto mb-4 bg-emerald-500/10 rounded-xl flex items-center justify-center">
-            <svg class="w-7 h-7 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-            </svg>
-          </div>
-          <h3 class="text-lg font-semibold mb-2">Find Anything</h3>
-          <p class="text-slate-400 text-sm">
-            Keyword, semantic, and hybrid search. Ask questions in natural language and get answers with citations.
-          </p>
+  <section class="section" id="find" aria-labelledby="find-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 class="h2" id="find-title">Find it by what it is, or by what it says.</h2>
+        <p class="lede">Every document gets a kind you recognise at a glance and the facts it carries: sender, document date, amount, due date. Search reads every word, including German compounds, and the answer is usually in the result itself.</p>
+      </div>
+      <div class="app-slice" data-slice>
+        <div>
+          <p class="sh" id="kinds-label">Kind of document</p>
+          <ul class="facets" aria-labelledby="kinds-label">
+            {kinds.map((k) => (
+              <li>
+                <button type="button" aria-pressed="false" data-kind={k.cat} style={`--c: var(--cat-${k.cat})`}>
+                  <span class="pic" data-cat={k.cat}><svg aria-hidden="true"><use href={`#${k.icon}`} /></svg></span>
+                  <span class="label">{k.label}</span>
+                  <span class="count">{k.n}</span>
+                  <span class="bar" aria-hidden="true"><i style={`width:${(k.n / 2) * 100}%`}></i></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" class="all" data-all hidden>Show all kinds</button>
         </div>
-        
-        <div class="text-center">
-          <div class="w-14 h-14 mx-auto mb-4 bg-cyan-500/10 rounded-xl flex items-center justify-center">
-            <svg class="w-7 h-7 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
-            </svg>
-          </div>
-          <h3 class="text-lg font-semibold mb-2">Auto-Organize</h3>
-          <p class="text-slate-400 text-sm">
-            AI-powered classification, tagging, and structured field extraction. No manual entry required.
-          </p>
-        </div>
-        
-        <div class="text-center">
-          <div class="w-14 h-14 mx-auto mb-4 bg-purple-500/10 rounded-xl flex items-center justify-center">
-            <svg class="w-7 h-7 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
-            </svg>
-          </div>
-          <h3 class="text-lg font-semibold mb-2">Stay Sovereign</h3>
-          <p class="text-slate-400 text-sm">
-            Self-hosted on your hardware. Your documents never leave your control. Works offline with local AI.
-          </p>
+        <div>
+          <p class="sh slice-count" aria-live="polite"><span data-count>{rows.length}</span> <span data-word>matches</span> for “Versicherung”</p>
+          <ul class="rows">
+            {rows.map((r) => (
+              <li class="row" data-cat={r.cat}>
+                <span class="pic md" data-cat={r.cat}><svg aria-hidden="true"><use href={`#${r.icon}`} /></svg></span>
+                <div class="body">
+                  <div class="title">{r.title}</div>
+                  <div class="meta">{r.meta}</div>
+                  <div class="facts">{r.facts.map(([l, v], i) => <>{i > 0 && ' · '}{l && `${l} `}<b>{v}</b></>)}</div>
+                  <div class="meta">{r.snip[0]}<mark>{r.snip[1]}</mark>{r.snip[2]}</div>
+                </div>
+                <span class="date">{r.date}</span>
+              </li>
+            ))}
+          </ul>
+          <p class="slice-note">Sample documents with fictional senders. The kinds work: pick one to filter.</p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Tech Stack -->
-  <section class="py-16 px-6 bg-slate-900/50">
-    <div class="max-w-4xl mx-auto text-center">
-      <p class="text-slate-500 text-sm mb-6">Built with modern, open technologies</p>
-      <div class="flex flex-wrap justify-center gap-6 text-slate-400">
-        <span class="flex items-center gap-2">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z"/></svg>
-          Python
-        </span>
-        <span class="flex items-center gap-2">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12.018 6.537c-2.5 0-4.6 1.712-5.241 4.015-.56-1.232-1.793-2.105-3.225-2.105A3.569 3.569 0 000 12.018a3.569 3.569 0 003.552 3.571c1.432 0 2.664-.873 3.224-2.105.642 2.304 2.742 4.015 5.241 4.015 2.5 0 4.6-1.711 5.242-4.015.56 1.232 1.792 2.105 3.224 2.105a3.569 3.569 0 003.552-3.571 3.569 3.569 0 00-3.552-3.571c-1.432 0-2.664.873-3.224 2.105-.642-2.303-2.742-4.015-5.242-4.015z"/></svg>
-          FastAPI
-        </span>
-        <span class="flex items-center gap-2">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm0 2c5.523 0 10 4.477 10 10s-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2zm0 3a7 7 0 100 14 7 7 0 000-14z"/></svg>
-          Ollama
-        </span>
-        <span class="flex items-center gap-2">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M13.983 11.078h2.119a.186.186 0 00.186-.185V9.006a.186.186 0 00-.186-.186h-2.119a.185.185 0 00-.185.185v1.888c0 .102.083.185.185.185m-2.954-5.43h2.118a.186.186 0 00.186-.186V3.574a.186.186 0 00-.186-.185h-2.118a.185.185 0 00-.185.185v1.888c0 .102.082.185.185.185m0 2.716h2.118a.187.187 0 00.186-.186V6.29a.186.186 0 00-.186-.185h-2.118a.185.185 0 00-.185.185v1.887c0 .102.082.186.185.186m-2.93 0h2.12a.186.186 0 00.184-.186V6.29a.185.185 0 00-.185-.185H8.1a.185.185 0 00-.185.185v1.887c0 .102.083.186.185.186m-2.964 0h2.119a.186.186 0 00.185-.186V6.29a.185.185 0 00-.185-.185H5.136a.186.186 0 00-.186.185v1.887c0 .102.084.186.186.186m5.893 2.715h2.118a.186.186 0 00.186-.185V9.006a.186.186 0 00-.186-.186h-2.118a.185.185 0 00-.185.185v1.888c0 .102.082.185.185.185m-2.93 0h2.12a.185.185 0 00.184-.185V9.006a.185.185 0 00-.184-.186h-2.12a.185.185 0 00-.184.185v1.888c0 .102.083.185.185.185m-2.964 0h2.119a.185.185 0 00.185-.185V9.006a.185.185 0 00-.184-.186h-2.12a.186.186 0 00-.186.186v1.887c0 .102.084.185.186.185m-2.92 0h2.12a.185.185 0 00.184-.185V9.006a.185.185 0 00-.184-.186h-2.12a.185.185 0 00-.184.185v1.888c0 .102.082.185.185.185M23.763 9.89c-.065-.051-.672-.51-1.954-.51-.338.001-.676.03-1.01.087-.248-1.7-1.653-2.53-1.716-2.566l-.344-.199-.226.327c-.284.438-.49.922-.612 1.43-.23.97-.09 1.882.403 2.661-.595.332-1.55.413-1.744.42H.751a.751.751 0 00-.75.748 11.376 11.376 0 00.692 4.062c.545 1.428 1.355 2.48 2.41 3.124 1.18.723 3.1 1.137 5.275 1.137.983.003 1.963-.086 2.93-.266a12.248 12.248 0 003.823-1.389c.98-.567 1.86-1.288 2.61-2.136 1.252-1.418 1.998-2.997 2.553-4.4h.221c1.372 0 2.215-.549 2.68-1.009.309-.293.55-.65.707-1.046l.098-.288Z"/></svg>
-          Docker
-        </span>
-        <span class="flex items-center gap-2">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.373 0 0 5.373 0 12c0 4.628 2.618 8.645 6.452 10.612-.03-.81-.006-1.785.204-2.667l1.51-6.39s-.375-.751-.375-1.858c0-1.74 1.008-3.041 2.264-3.041 1.068 0 1.584.802 1.584 1.763 0 1.074-.684 2.68-1.036 4.17-.295 1.247.626 2.263 1.854 2.263 2.226 0 3.72-2.86 3.72-6.24 0-2.573-1.732-4.498-4.88-4.498-3.558 0-5.774 2.654-5.774 5.62 0 1.023.302 1.745.776 2.304.217.258.248.362.168.659-.057.218-.185.742-.24.95-.078.298-.318.404-.587.294-1.64-.67-2.406-2.468-2.406-4.49 0-3.34 2.817-7.342 8.402-7.342 4.49 0 7.444 3.247 7.444 6.73 0 4.613-2.566 8.057-6.35 8.057-1.269 0-2.461-.686-2.87-1.464 0 0-.682 2.706-.827 3.229-.248.901-.733 1.802-1.176 2.503.938.276 1.93.425 2.957.425 6.627 0 12-5.373 12-12S18.627 0 12 0"/></svg>
-          MCP
-        </span>
+  <section class="section" id="ask" aria-labelledby="ask-title">
+    <div class="wrap ask">
+      <div>
+        <h2 class="h2" id="ask-title">Ask across ten years of paper.</h2>
+        <p class="lede">Connect Claude Desktop or any other MCP assistant and ask in plain words. MyMemex has already read the amounts out of every document, so the assistant gets sums by year, added up from those amounts.</p>
+        <ul class="ask-points">
+          <li>13 tools: search, read any page, tag, upload, list kinds, sum amounts by year</li>
+          <li>Works over stdio or HTTP, with one token per assistant that you can revoke</li>
+          <li>To check a figure, the assistant finds and opens the documents behind it</li>
+        </ul>
+      </div>
+      <div>
+        <p class="question">How much income tax did I pay from 2020 to 2024?</p>
+        <table class="answer">
+          <caption class="visually-hidden">Income tax by year, summed from tax assessments</caption>
+          <thead><tr><th scope="col">Year</th><th scope="col">Documents</th><th scope="col" class="num">Tax due</th></tr></thead>
+          <tbody>
+            {taxYears.map(([y, n, v]) => (
+              <tr>
+                <td>{y}</td>
+                <td><span class="src"><span class="pic" data-cat="tax"><svg aria-hidden="true"><use href="#pg-tax" /></svg></span><span>{n} tax assessment</span></span></td>
+                <td class="num">{v}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot><tr><td>Total</td><td>5 tax assessments</td><td class="num">27.609,55 €</td></tr></tfoot>
+        </table>
+        <p class="answer-note">Asked in an AI assistant over MCP. Sample answer from sample documents.</p>
       </div>
     </div>
   </section>
 
-  <!-- Cloudflare Turnstile -->
-  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-  
-  <!-- Form Handler -->
-  <script>
-    const API_ENDPOINT = 'https://mymemex.io/api/subscribe'; // Update after worker deployed
-    
-    const form = document.getElementById('signup-form');
-    const emailInput = document.getElementById('email-input');
-    const submitButton = document.getElementById('submit-button');
-    const buttonText = document.getElementById('button-text');
-    const formMessage = document.getElementById('form-message');
-    
-    form?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      
-      const email = emailInput.value.trim();
-      const turnstileToken = document.querySelector('[name="cf-turnstile-response"]')?.value;
-      
-      // Disable button
-      submitButton.disabled = true;
-      buttonText.textContent = 'Signing up...';
-      
-      try {
-        const response = await fetch(API_ENDPOINT, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, turnstileToken }),
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-          formMessage.textContent = data.message || 'Thanks for signing up!';
-          formMessage.classList.remove('text-slate-600');
-          formMessage.classList.add('text-emerald-400');
-          emailInput.value = '';
-          form.reset();
-          
-          // Reset Turnstile
-          if (window.turnstile) {
-            turnstile.reset();
-          }
-        } else {
-          throw new Error(data.error || 'Something went wrong');
-        }
-      } catch (error) {
-        formMessage.textContent = error.message || 'Something went wrong. Please try again.';
-        formMessage.classList.remove('text-slate-600');
-        formMessage.classList.add('text-red-400');
-      } finally {
-        submitButton.disabled = false;
-        buttonText.textContent = 'Notify Me';
-      }
-    });
-  </script>
+  <section class="section" id="local" aria-labelledby="local-title">
+    <div class="wrap local">
+      <div>
+        <h2 class="h2" id="local-title">Your tax forms stay in your house.</h2>
+        <p class="lede" style="margin-top:20px">Payslips, medical letters and contracts are the last things to upload to someone else's cloud. MyMemex does all of its work on a machine you own.</p>
+      </div>
+      <ul class="facts-list">
+        <li><h3 class="h3">Reads scans locally</h3><p>Tesseract recognises text on your server. PDFs with real text are read instantly, and multi-page scans become one document.</p></li>
+        <li><h3 class="h3">Your choice of AI model</h3><p>Ollama or LM Studio on your own hardware. OpenAI or Anthropic only if you add a key. With no model at all, it still stores and searches every word.</p></li>
+        <li><h3 class="h3">Small enough for a NAS</h3><p>One process and SQLite, about 500 MB of memory, no GPU. Built for a Synology or a small home server.</p></li>
+        <li><h3 class="h3">Files where you want them</h3><p>Watch your scanner's folder; routing rules move each file into folders like <span class="mono">Archiv/2025/Steuer</span>. Duplicates are recognised and read once.</p></li>
+        <li><h3 class="h3">Open source</h3><p>AGPL v3, with a commercial licence available. Read every line on <a href={github}>GitHub</a>.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" id="memex" aria-labelledby="memex-title">
+    <div class="wrap memex">
+      <blockquote>
+        <p>“Thus science may implement the ways in which man produces, stores, and consults the record of the race.”</p>
+        <footer>Vannevar Bush, <cite>As We May Think</cite>, 1945</footer>
+      </blockquote>
+      <div class="story">
+        <h2 class="sh" id="memex-title">Why “memex”</h2>
+        <p>In 1945 Vannevar Bush described the memex: a desk that would hold all of a person's books, records and letters and bring any of them back in seconds.</p>
+        <p>Eighty years later the paper is still there, in folders and inboxes. MyMemex is that desk for your own paperwork. <a href="https://en.wikipedia.org/wiki/Memex">More about the memex</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="install" aria-labelledby="install-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 class="h2" id="install-title">Running in five minutes.</h2>
+        <p class="lede">One Docker container. Use the <a href={`${github}#docker-recommended`}>docker-compose file</a> to add your document folders and settings.</p>
+      </div>
+      <ol class="install">
+        <li>
+          <div>
+            <h3 class="h3">Start the container</h3>
+            <div class="cmd"><code id="cmd-run">{dockerRun}</code><button type="button" data-copy="cmd-run">Copy</button></div>
+          </div>
+        </li>
+        <li><div><h3 class="h3">Open it</h3><p>Go to <span class="mono">http://localhost:8000/ui/</span> and tell it your name, so it recognises you on letters.</p></div></li>
+        <li><div><h3 class="h3">Add your paper</h3><p>Upload files, or point a watch folder at your scanner's output. Each document is read, sorted and searchable within moments.</p></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="close" aria-labelledby="close-title">
+    <div class="wrap">
+      <h2 class="h2" id="close-title">Search the sample archive now.</h2>
+      <p>The demo is read-only, needs no account and holds English sample files. When you like it, the app runs on your own server with your own paper.</p>
+      <form class="demo-search" action={demoSearch} method="get" role="search">
+        <label class="visually-hidden" for="q-close">Search the live demo</label>
+        <input id="q-close" name="q" type="search" placeholder="e.g. invoice" autocomplete="off" />
+        <button type="submit"><svg aria-hidden="true"><use href="#ui-search" /></svg>Search the live demo</button>
+      </form>
+      <p class="tries">Or <a href={github}>see the code on GitHub</a></p>
+    </div>
+  </section>
 </Layout>
+
+<script>
+  // Kind filter in the "Find" sample: the same behaviour as the app's facets.
+  const slice = document.querySelector<HTMLElement>('[data-slice]');
+  if (slice) {
+    const buttons = [...slice.querySelectorAll<HTMLButtonElement>('[data-kind]')];
+    const rows = [...slice.querySelectorAll<HTMLElement>('.row')];
+    const all = slice.querySelector<HTMLButtonElement>('[data-all]')!;
+    const count = slice.querySelector<HTMLElement>('[data-count]')!;
+    const show = (kind: string | null) => {
+      buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === kind)));
+      rows.forEach((r) => (r.hidden = !!kind && r.dataset.cat !== kind));
+      const n = rows.filter((r) => !r.hidden).length;
+      count.textContent = String(n);
+      slice.querySelector<HTMLElement>('[data-word]')!.textContent = n === 1 ? 'match' : 'matches';
+      all.hidden = !kind;
+    };
+    buttons.forEach((b) => b.addEventListener('click', () => show(b.getAttribute('aria-pressed') === 'true' ? null : b.dataset.kind!)));
+    all.addEventListener('click', () => { show(null); buttons[0].focus(); });
+  }
+
+  // Copy buttons for commands.
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const text = document.getElementById(btn.dataset.copy!)?.textContent ?? '';
+      try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+      catch { btn.textContent = 'Select it'; }
+      setTimeout(() => (btn.textContent = 'Copy'), 2000);
+    });
+  });
+</script>
