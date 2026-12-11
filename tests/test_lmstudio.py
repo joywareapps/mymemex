@@ -180,3 +180,14 @@ def test_embed_sync_parses_ollama_embedding_response(monkeypatch):
     real = httpx.Client
     monkeypatch.setattr(httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler)))
     assert e._embed_sync("hello") == [0.4, 0.5]
+
+
+def test_embedder_sends_the_api_key_to_openai_style_servers(monkeypatch):
+    monkeypatch.delenv("MYMEMEX_LLM__API_KEY", raising=False)
+    e = Embedder(api_base="https://box:8443", embedding_model="embed", provider="lmstudio", api_key="k1")
+    assert e._headers() == {"Authorization": "Bearer k1"}
+    monkeypatch.setenv("MYMEMEX_LLM__API_KEY", "k2")
+    assert Embedder(api_base="https://box:8443", embedding_model="embed", provider="lmstudio")._headers() == {"Authorization": "Bearer k2"}
+    assert Embedder(api_base="http://box:11434", embedding_model="m", provider="ollama")._headers() == {}
+    monkeypatch.delenv("MYMEMEX_LLM__API_KEY")
+    assert Embedder(api_base="http://box:1234", embedding_model="m", provider="lmstudio")._headers() == {}

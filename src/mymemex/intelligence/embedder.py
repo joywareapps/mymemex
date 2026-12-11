@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from typing import Optional
 
 import httpx
@@ -29,8 +30,12 @@ class Embedder:
         embedding_model: str,
         timeout: float = 60.0,
         provider: str = "ollama",
+        api_key: str | None = None,
     ):
         self.provider = provider
+        # OpenAI-compatible gateways (llama-swap, LiteLLM, OpenAI) need the same key as chat; LM Studio and Ollama
+        # ignore it. Falls back to MYMEMEX_LLM__API_KEY so every caller gets it.
+        self.api_key = api_key or os.environ.get("MYMEMEX_LLM__API_KEY") or None
         self.embedding_model = embedding_model
         self.timeout = timeout
         self._model_available: Optional[bool] = None
@@ -39,6 +44,9 @@ class Embedder:
         if self.openai_style and base and not base.endswith("/v1"):
             base = f"{base}/v1"
         self.api_base = base
+
+    def _headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self.api_key}"} if self.api_key and self.openai_style else {}
 
     @property
     def openai_style(self) -> bool:
@@ -54,7 +62,7 @@ class Embedder:
 
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
-                resp = await client.get(f"{base}{listing}")
+                resp = await client.get(f"{base}{listing}", headers=self._headers())
                 if resp.status_code != 200:
                     self._model_available = False
                     return False
@@ -117,6 +125,7 @@ class Embedder:
                     resp = client.post(
                         f"{self.api_base}/embeddings",
                         json={"model": self.embedding_model, "input": text},
+                        headers=self._headers(),
                     )
                     resp.raise_for_status()
                     data = resp.json().get("data") or []

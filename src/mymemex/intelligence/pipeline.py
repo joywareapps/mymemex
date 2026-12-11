@@ -32,6 +32,7 @@ async def embed_pending_chunks(config: AppConfig) -> int:
         embedding_model=config.ai.embedding_model,
         timeout=config.llm.timeout,
         provider=config.llm.provider,
+        api_key=config.llm.api_key,
     )
 
     if not await embedder.is_available():
