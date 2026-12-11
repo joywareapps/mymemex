@@ -155,12 +155,21 @@ def test_document_detail_not_found(web_client):
 # --- Search ---
 
 
-def test_search_page_no_query(web_client):
-    """GET /ui/search without query returns empty form."""
+def test_search_page_no_query_browses_library(web_client):
+    """GET /ui/search without a query lists the library newest-first."""
     resp = web_client.get("/ui/search")
     assert resp.status_code == 200
     assert "text/html" in resp.headers["content-type"]
-    assert "Search your documents" in resp.text
+    assert 'id="q"' in resp.text
+    assert "1 document" in resp.text
+    assert "web-test.pdf" in resp.text
+
+
+def test_search_page_empty_archive(empty_client):
+    """An empty library explains how documents get in."""
+    resp = empty_client.get("/ui/search")
+    assert resp.status_code == 200
+    assert "Your archive is empty" in resp.text
 
 
 def test_search_with_query(web_client):
@@ -168,13 +177,15 @@ def test_search_with_query(web_client):
     resp = web_client.get("/ui/search?q=insurance")
     assert resp.status_code == 200
     assert "insurance" in resp.text.lower()
+    assert "1 match" in resp.text
 
 
 def test_search_no_results(web_client):
-    """Search with no matching query shows no results message."""
+    """Search with no matching query says so and suggests next steps."""
     resp = web_client.get("/ui/search?q=xyznonexistent")
     assert resp.status_code == 200
-    assert "No results found" in resp.text
+    assert "Nothing matches" in resp.text
+    assert "Words + meaning" in resp.text
 
 
 def test_search_offers_sort_control_defaulting_to_date(web_client):
@@ -182,36 +193,64 @@ def test_search_offers_sort_control_defaulting_to_date(web_client):
     resp = web_client.get("/ui/search?q=insurance")
     assert resp.status_code == 200
     assert 'name="sort"' in resp.text
-    assert '<option value="date" selected>Newest first</option>' in resp.text
+    assert '<option value="date" selected>Newest document first</option>' in resp.text
 
 
 def test_search_result_shows_document_date(web_client):
-    """Each result renders its date next to page and score."""
+    """Each result shows its date, says when it is not the document's own date."""
     from datetime import datetime
 
     resp = web_client.get("/ui/search?q=insurance")
     assert resp.status_code == 200
 
-    # Seeded doc has no extracted date, so it falls back to file mtime
-    # and is marked with an asterisk.
-    expected = datetime.fromtimestamp(1700000000.0).strftime("%Y-%m-%d")
+    # Seeded doc has no extracted date, so it falls back to file mtime.
+    expected = datetime.fromtimestamp(1700000000.0).strftime("%d.%m.%Y")
     assert expected in resp.text
-    assert "No document date extracted" in resp.text
-    assert "Page 1" in resp.text
+    assert "no document date" in resp.text
+    assert "page 1" in resp.text
 
 
 def test_search_relevance_sort_selected_when_requested(web_client):
     """sort=relevance is honoured and reflected in the form."""
     resp = web_client.get("/ui/search?q=insurance&sort=relevance")
     assert resp.status_code == 200
-    assert '<option value="relevance" selected>Relevance</option>' in resp.text
+    assert '<option value="relevance" selected>Best match first</option>' in resp.text
 
 
 def test_search_rejects_unknown_sort(web_client):
     """An unknown sort value falls back to the default rather than erroring."""
     resp = web_client.get("/ui/search?q=insurance&sort=bogus")
     assert resp.status_code == 200
-    assert '<option value="date" selected>Newest first</option>' in resp.text
+    assert '<option value="date" selected>Newest document first</option>' in resp.text
+
+
+def test_search_category_filter(web_client):
+    """An unclassified document is under Other, and not under another kind."""
+    other = web_client.get("/ui/search?q=insurance&category=other")
+    assert "1 match" in other.text
+    insurance = web_client.get("/ui/search?q=insurance&category=insurance")
+    assert "0 matches" in insurance.text
+    assert "Nothing matches" in insurance.text
+
+
+def test_search_year_filter_and_facets(web_client):
+    """Year facets come from the effective document date and filter results."""
+    from datetime import datetime
+
+    y = datetime.fromtimestamp(1700000000.0).strftime("%Y")
+    resp = web_client.get("/ui/search?q=insurance")
+    assert f"year={y}" in resp.text
+    assert "tl-dot" in resp.text
+    assert "category=other" in resp.text
+    assert "1 match" in web_client.get(f"/ui/search?q=insurance&year={y}").text
+    assert "0 matches" in web_client.get("/ui/search?q=insurance&year=1990").text
+
+
+def test_search_ignores_bad_filters(web_client):
+    """Unknown categories and malformed years are dropped, not errors."""
+    resp = web_client.get("/ui/search?q=insurance&category=nope&year=20x5")
+    assert resp.status_code == 200
+    assert "1 match" in resp.text
 
 
 # --- Tags ---

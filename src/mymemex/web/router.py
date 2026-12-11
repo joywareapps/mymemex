@@ -8,17 +8,19 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from ..services import NotFoundError
+from ..services import NotFoundError, categories
 from ..services.document import DocumentService
 from ..services.search import SearchService
 from ..services.tag import TagService
 from ..storage.database import get_session
+from . import formatting
 
 import os
 
 router = APIRouter()
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 templates.env.globals["demo_mode"] = os.environ.get("DEMO_MODE") == "true"
+formatting.register(templates.env)
 
 
 @router.get("/login")
@@ -102,39 +104,62 @@ async def search_page(
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=100),
     sort: str = "date",
+    category: str | None = None,
+    year: str | None = None,
 ):
-    """Search results page."""
+    """Search page: full-text/hybrid search, or browsing by category and year."""
     if sort not in ("date", "relevance"):
         sort = "date"
+    if mode not in ("keyword", "hybrid"):
+        mode = "keyword"
+    q = (q or "").strip()
+    if category and categories.group_by_key(category) is None:
+        category = None
+    if year and not (year.isdigit() and len(year) == 4):
+        year = None
 
-    results = []
+    results: list[dict] = []
     total = 0
     error = None
+    facets: dict = {"categories": [], "timeline": None}
 
-    if q:
-        async with get_session() as session:
-            config = request.app.state.config
-            service = SearchService(session, config)
+    async with get_session() as session:
+        config = request.app.state.config
+        service = SearchService(session, config)
 
-            if mode == "hybrid":
-                try:
-                    data = await service.hybrid_search(q, limit=per_page, sort=sort)
-                    results = data["results"]
-                    total = len(results)
-                except Exception as e:
-                    error = str(e)
-            else:
-                search_results, total = await service.keyword_search(
-                    q, page, per_page, sort=sort
-                )
-                results = search_results
+        if q and mode == "hybrid":
+            try:
+                data = await service.hybrid_search(q, limit=per_page, sort=sort)
+                unfiltered = data["results"]
+                seen: set[int] = set()
+                docs = []
+                for r in unfiltered:
+                    if r["document_id"] not in seen:
+                        seen.add(r["document_id"])
+                        docs.append((r.get("category"), r.get("effective_date")))
+                facets = service.group_facets(docs)
+                results = [r for r in unfiltered if service.matches_filters(r, category, year)]
+                total = len(results)
+            except Exception as e:
+                error = str(e)
+        elif q:
+            results, total = await service.keyword_search(
+                q, page, per_page, sort=sort, category=category, year=year
+            )
+            facets = await service.facets(q)
+        else:
+            results, total = await service.browse(page, per_page, category=category, year=year)
+            facets = await service.facets()
 
     total_pages = max(1, (total + per_page - 1) // per_page) if total else 1
 
     return templates.TemplateResponse(request, "search.html", {
-        "query": q or "",
+        "query": q,
         "mode": mode,
         "sort": sort,
+        "category": category,
+        "year": year,
+        "facets": facets,
         "results": results,
         "total": total,
         "page": page,

@@ -1,110 +1,207 @@
 {% extends "base.html" %}
-{% block title %}Search — MyMemex{% endblock %}
+{% block title %}{% if query %}{{ query }} — {% endif %}Search — MyMemex{% endblock %}
+
+{#- Link to this page with some parameters changed. Pass "" to drop a filter. -#}
+{%- macro href(cat='_', yr='_', pg=1, srt='_') -%}
+{%- set p = {} -%}
+{%- if query %}{% set _ = p.update({'q': query}) %}{% if mode != 'keyword' %}{% set _ = p.update({'mode': mode}) %}{% endif %}{% endif -%}
+{%- set c = category if cat == '_' else cat -%}
+{%- set y = year if yr == '_' else yr -%}
+{%- set s = sort if srt == '_' else srt -%}
+{%- if c %}{% set _ = p.update({'category': c}) %}{% endif -%}
+{%- if y %}{% set _ = p.update({'year': y}) %}{% endif -%}
+{%- if query and s != 'date' %}{% set _ = p.update({'sort': s}) %}{% endif -%}
+{%- if pg > 1 %}{% set _ = p.update({'page': pg}) %}{% endif -%}
+/ui/search{% if p %}?{{ p|urlencode }}{% endif %}
+{%- endmacro -%}
+
+{%- set date_notes = {'created': 'File created', 'modified': 'File date', 'ingested': 'Added'} -%}
+{%- set active_group = category_by_key(category) -%}
 
 {% block content %}
-<h1 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Search</h1>
-
-<!-- Search Form -->
-<form method="get" action="/ui/search" class="mb-6">
-    <div class="flex gap-3">
-        <input type="text" name="q" value="{{ query }}" placeholder="Search documents..."
-               class="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200">
-        <select name="mode" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200">
-            <option value="keyword" {{ "selected" if mode == "keyword" else "" }}>Keyword</option>
-            <option value="hybrid" {{ "selected" if mode == "hybrid" else "" }}>Hybrid</option>
+<div class="search-page">
+    <h1 class="visually-hidden">Search</h1>
+    <form class="searchbar" method="get" action="/ui/search" role="search">
+        <label for="q" class="visually-hidden">Search documents</label>
+        <input id="q" type="search" name="q" value="{{ query }}" autocomplete="off" spellcheck="false"
+               placeholder="Search documents" enterkeyhint="search">
+        <label for="mode" class="visually-hidden">Search mode</label>
+        <select id="mode" name="mode">
+            <option value="keyword" {{ "selected" if mode == "keyword" }}>Words</option>
+            <option value="hybrid" {{ "selected" if mode == "hybrid" }}>Words + meaning</option>
         </select>
-        <select name="sort" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200">
-            <option value="date" {{ "selected" if sort == "date" else "" }}>Newest first</option>
-            <option value="relevance" {{ "selected" if sort == "relevance" else "" }}>Relevance</option>
-        </select>
-        <button type="submit" class="px-6 py-2 bg-blue-600 text-white font-medium rounded-md hover:bg-blue-700 transition-colors duration-200">
-            Search
-        </button>
-    </div>
-</form>
+        <button type="submit"><span>Search</span><svg aria-hidden="true"><use href="#ui-search"/></svg></button>
+    </form>
+    <p class="hint">
+        Exact phrase <code>"Beitrag 2025"</code> · either word <code>Kfz OR Hausrat</code> · exclude <code>-Angebot</code><span class="wide"> · press <kbd>/</kbd> anywhere to search</span>
+    </p>
 
-{% if error %}
-<div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4 mb-6 transition-colors duration-200">
-    <p class="text-sm text-red-700 dark:text-red-300 break-words whitespace-pre-wrap max-h-48 overflow-auto">{{ error }}</p>
-</div>
-{% endif %}
+    <aside class="facets" aria-label="Filters">
+        <details x-data="{ wide: window.matchMedia('(min-width: 900px)') }"
+                 x-init="$el.open = wide.matches; wide.addEventListener('change', e => { if (e.matches) $el.open = true })"
+                 open>
+            <summary>
+                <span>Filter{% if active_group or year %} · {{ [active_group.label if active_group else None, year]|select|join(', ') }}{% endif %}</span>
+                <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.6 8.6L12 15l6.4-6.4 1.4 1.4L12 17.8 4.2 10z"/></svg>
+            </summary>
+            <div>
+            {% set cats = facets.categories %}
+            {% if cats %}
+            <h2 class="cond-head">Kind of document</h2>
+            {% set max_n = cats|map(attribute=1)|max %}
+            {% for g, n in cats %}
+            {% set on = category == g.key %}
+            <a class="facet" href="{{ href(cat='' if on else g.key) }}" {% if on %}aria-current="true"{% endif %}
+               style="--c: var(--cat-{{ g.key }})">
+                <span class="pic" data-cat="{{ g.key }}"><svg aria-hidden="true"><use href="#pg-{{ g.icon }}"/></svg></span>
+                <span class="label">{{ g.label }}</span>
+                <span class="n">{{ n }}</span>
+                <span class="bar" aria-hidden="true"><i style="width: {{ (n / max_n * 100)|round(1) }}%{% if g.key == 'other' %}; background: var(--muted){% endif %}"></i></span>
+            </a>
+            {% endfor %}
+            {% endif %}
 
-{% if query and not error %}
-    {% if results %}
-    <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">{{ total }} result{{ "s" if total != 1 else "" }} for "{{ query }}"</p>
-
-    <div class="space-y-4">
-        {% for r in results %}
-        <a href="/ui/document/{{ r.document_id }}" class="block bg-white dark:bg-gray-800 shadow-sm rounded-lg border border-gray-200 dark:border-gray-700 p-4 hover:border-blue-300 dark:hover:border-blue-500 transition-colors duration-200">
-            <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                    <h3 class="text-sm font-medium text-gray-900 dark:text-white">{{ r.title or r.get("original_filename", "Untitled") }}</h3>
-                    {% if r.get("snippet") %}
-                    {# snippet is HTML-escaped by make_snippet(); only <mark> tags are markup #}
-                    <p class="mt-1 text-sm text-gray-600 dark:text-gray-300 line-clamp-2">{{ r.snippet|safe }}</p>
-                    {% elif r.get("text") %}
-                    <p class="mt-1 text-sm text-gray-600 dark:text-gray-300 line-clamp-2">{{ r.text[:200] }}</p>
+            {% set tl = facets.timeline %}
+            {% if tl %}
+            {% set step = 1 if tl.years|length <= 6 else (2 if tl.years|length <= 12 else 4) %}
+            <div class="years">
+                <h2 class="cond-head">Document date</h2>
+                <div class="timeline">
+                    {% for y in tl.years %}{% if year == y.year %}<span class="tl-band" style="left: {{ y.left }}%; width: {{ y.width }}%"></span>{% endif %}{% endfor %}
+                    {% for d in tl.dots %}
+                    <i class="tl-dot" style="left: {{ d.left }}%; bottom: {{ 6 + d.row * 8 }}px; --c: var(--cat-{{ d.cat }})" data-cat="{{ d.cat }}"></i>
+                    {% endfor %}
+                    {% for y in tl.years %}
+                    {% set on = year == y.year %}
+                    {% if y.n %}
+                    <a class="tl-year" href="{{ href(yr='' if on else y.year) }}" style="left: {{ y.left }}%; width: {{ y.width }}%"
+                       {% if on %}aria-current="true"{% endif %}
+                       title="{{ y.year }}: {{ y.n }} document{{ 's' if y.n != 1 }}"
+                       aria-label="{{ y.year }}, {{ y.n }} document{{ 's' if y.n != 1 }}{% if on %}, selected{% endif %}"></a>
                     {% endif %}
-                    <div class="mt-2 flex items-center gap-3 text-xs text-gray-400 dark:text-gray-500">
-                        {% if r.get("effective_date") %}
-                        <span {% if r.date_source != "document" %}title="No document date extracted — showing {{ r.date_source }} date"{% endif %}>
-                            {{ r.effective_date[:10] }}{% if r.date_source != "document" %}*{% endif %}
-                        </span>
-                        {% endif %}
-                        {% if r.get("page_number") %}
-                        <span>Page {{ r.page_number }}</span>
-                        {% endif %}
-                        {% if r.get("rank") is not none %}
-                        <span>Score: {{ "%.2f"|format(r.rank) }}</span>
-                        {% elif r.get("score") is not none %}
-                        <span>Score: {{ "%.2f"|format(r.score) }}</span>
-                        {% endif %}
-                    </div>
-                </div>
-                {% if r.get("tags") %}
-                <div class="ml-4 flex flex-wrap gap-1">
-                    {% for tag in r.tags %}
-                    <span class="inline-flex px-2 py-0.5 text-xs rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">{{ tag }}</span>
                     {% endfor %}
                 </div>
+                <div class="tl-labels" aria-hidden="true">
+                    {% for y in tl.years %}
+                    {% if (tl.years|length - loop.index) % step == 0 %}<span style="left: {{ y.left + y.width / 2 }}%">{{ y.year if step == 1 else "’" ~ y.year[2:] }}</span>{% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            {% if category or year %}
+            <a class="facet-clear" href="{{ href(cat='', yr='') }}">Clear filters</a>
+            {% endif %}
+            </div>
+        </details>
+    </aside>
+
+    <section class="results" aria-labelledby="results-count">
+        {% if error %}
+        <div class="error-box" role="alert">
+            <span class="stamp" style="margin:0">Search failed</span>
+            <p>{{ error }}</p>
+            <p>Try <a href="/ui/search?{{ {'q': query}|urlencode }}">searching by words only</a>, or check the AI model under Settings.</p>
+        </div>
+        {% endif %}
+
+        {% if not error %}
+        <div class="results-head">
+            <h2 class="cond-head" id="results-count">
+                {% if query %}{{ total }} match{{ 'es' if total != 1 }}{% else %}{{ total }} document{{ 's' if total != 1 }}{% endif %}
+            </h2>
+            {% if query and results %}
+            <form method="get" action="/ui/search">
+                <input type="hidden" name="q" value="{{ query }}">
+                {% if mode != 'keyword' %}<input type="hidden" name="mode" value="{{ mode }}">{% endif %}
+                {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+                {% if year %}<input type="hidden" name="year" value="{{ year }}">{% endif %}
+                <label for="sort">Order</label>
+                <select id="sort" name="sort" onchange="this.form.submit()">
+                    <option value="date" {{ "selected" if sort == "date" }}>Newest document first</option>
+                    <option value="relevance" {{ "selected" if sort == "relevance" }}>Best match first</option>
+                </select>
+                <noscript><button type="submit">Apply</button></noscript>
+            </form>
+            {% elif not query and results %}
+            <span class="hint" style="margin:0">Newest document first</span>
+            {% endif %}
+        </div>
+
+        {% for r in results %}
+        {% set g = category_group(r.category) %}
+        {% set from = r.fields|sender %}
+        {% set money = r.fields|amounts %}
+        {% set ref = r.fields|reference %}
+        <article class="row"{% if r.language %} lang="{{ r.language }}"{% endif %}>
+            <span class="pic lg" data-cat="{{ g.key }}" title="{{ g.label }}"><svg aria-hidden="true"><use href="#pg-{{ g.icon }}"/></svg></span>
+            <div class="main">
+                <h3><a href="/ui/document/{{ r.document_id }}">{{ r.title or r.original_filename or "Untitled document" }}</a></h3>
+                <p class="from">
+                    {{ from or ("Sender not recognised" if r.status == "processed" else "Sender not read yet") }}
+                    {%- if r.get("page_number") %} · page {{ r.page_number }}{% if r.page_count %} of {{ r.page_count }}{% endif %}
+                    {%- elif r.page_count %} · {{ r.page_count }} page{{ 's' if r.page_count != 1 }}{% endif %}
+                </p>
+                {% if money or ref %}
+                <p class="facts">
+                    {%- for f in money -%}
+                    {% if not loop.first %}<span class="sep">·</span>{% endif %}{{ f.name|field_label }} <b>{{ f.number|money(f.currency) }}</b>
+                    {%- endfor -%}
+                    {%- if ref %}{% if money %}<span class="sep">·</span>{% endif %}{{ ref }}{% endif -%}
+                </p>
+                {% endif %}
+                {% if r.get("snippet") %}
+                {# snippet is HTML-escaped by make_snippet(); only <mark> tags are markup #}
+                <p class="snip">{{ r.snippet|safe }}</p>
+                {% elif r.get("text") %}
+                <p class="snip">{{ r.text[:220] }}</p>
+                {% elif r.get("summary") %}
+                <p class="snip">{{ r.summary }}</p>
+                {% endif %}
+                {% if r.status == "failed" %}
+                <span class="stamp">Processing failed</span>
+                {% if r.last_error %}<span class="stamp-note">{{ r.last_error|truncate(160) }}</span>{% endif %}
+                {% elif r.status in ("pending", "processing") %}
+                <span class="stamp wait">Reading document…</span>
+                {% elif r.status in ("waiting_llm", "waiting_ocr") %}
+                <span class="stamp wait">Waiting for {{ "AI model" if r.status == "waiting_llm" else "text recognition" }}</span>
                 {% endif %}
             </div>
-        </a>
+            <div class="when{% if r.date_source != 'document' %} weak{% endif %}">
+                {% if r.effective_date %}
+                <strong>{{ r.effective_date|dmy }}</strong>
+                {% if r.date_source != 'document' %}{{ date_notes.get(r.date_source, 'Date') }} · no document date{% endif %}
+                {% else %}<strong>—</strong>No date{% endif %}
+            </div>
+        </article>
         {% endfor %}
-    </div>
 
-    <!-- Pagination (keyword mode only) -->
-    {% if mode == "keyword" and total_pages > 1 %}
-    <div class="flex justify-center mt-6 space-x-2">
-        {% if page > 1 %}
-        <a href="?q={{ query|urlencode }}&mode={{ mode|urlencode }}&sort={{ sort }}&page={{ page - 1 }}&per_page={{ per_page }}"
-           class="px-3 py-1 text-sm border dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 transition-colors duration-200">Previous</a>
+        {% if not results %}
+        <div class="empty">
+            <span class="pic xl" data-cat="archive" aria-hidden="true"><svg><use href="#ui-docs"/></svg></span>
+            {% if query %}
+            <h2>Nothing matches “{{ query }}”{% if active_group or year %} in {{ [active_group.label if active_group else None, year]|select|join(', ') }}{% endif %}</h2>
+            {% if category or year %}<p><a href="{{ href(cat='', yr='') }}">Search all documents</a> instead of only this filter.</p>{% endif %}
+            {% if mode == 'keyword' %}<p>Try <a href="/ui/search?{{ {'q': query, 'mode': 'hybrid'}|urlencode }}">Words + meaning</a>, which also finds documents that use different words for the same thing.</p>{% endif %}
+            <p>Part of a word works too: <code>zeugnis</code> finds “Jahreszeugnis”.</p>
+            {% elif category or year %}
+            <h2>No documents here yet</h2>
+            <p><a href="{{ href(cat='', yr='') }}">Show all documents</a></p>
+            {% else %}
+            <h2>Your archive is empty</h2>
+            <p>{% if demo_mode %}This demo has no documents loaded.{% else %}<a href="/ui/upload">Upload a document</a> or <a href="/ui/admin/watch-folders">watch a folder</a>; new scans are read, dated and sorted into the kinds on the left.{% endif %}</p>
+            {% endif %}
+        </div>
         {% endif %}
-        <span class="px-3 py-1 text-sm text-gray-600 dark:text-gray-400">Page {{ page }} of {{ total_pages }}</span>
-        {% if page < total_pages %}
-        <a href="?q={{ query|urlencode }}&mode={{ mode|urlencode }}&sort={{ sort }}&page={{ page + 1 }}&per_page={{ per_page }}"
-           class="px-3 py-1 text-sm border dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 transition-colors duration-200">Next</a>
+
+        {% if total_pages > 1 and not (query and mode == 'hybrid') %}
+        <nav class="pager" aria-label="Pages">
+            {% if page > 1 %}<a href="{{ href(pg=page - 1) }}" rel="prev">Previous</a>{% else %}<span class="spacer"></span>{% endif %}
+            <span>Page {{ page }} of {{ total_pages }}</span>
+            {% if page < total_pages %}<a href="{{ href(pg=page + 1) }}" rel="next">Next</a>{% else %}<span class="spacer"></span>{% endif %}
+        </nav>
         {% endif %}
-    </div>
-    {% endif %}
-
-    {% else %}
-    <!-- No Results -->
-    <div class="text-center py-12">
-        <p class="text-gray-500 dark:text-gray-400">No results found for "{{ query }}"</p>
-        <p class="text-sm text-gray-400 dark:text-gray-500 mt-1">Try different keywords or search mode. Use <code>"quotes"</code> for exact phrases, <code>OR</code> for alternatives and <code>-word</code> to exclude.</p>
-    </div>
-    {% endif %}
-
-{% elif not query %}
-<!-- Empty State -->
-<div class="text-center py-16">
-    <svg class="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-              d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
-    </svg>
-    <h3 class="mt-4 text-lg font-medium text-gray-900 dark:text-white">Search your documents</h3>
-    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Enter a query above to search across all indexed documents.</p>
+        {% endif %}
+    </section>
 </div>
-{% endif %}
 {% endblock %}

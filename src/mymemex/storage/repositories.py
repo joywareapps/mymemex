@@ -70,6 +70,40 @@ class DocumentRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
+    async def browse(
+        self,
+        page: int = 1,
+        per_page: int = 20,
+        categories: tuple[str, ...] | None = None,
+        year: str | None = None,
+        other_excludes: tuple[str, ...] = (),
+    ) -> tuple[list[int], int]:
+        """Document ids newest-first (by effective document date) with filters."""
+        where, params = ChunkRepository._filter_sql(categories, year, other_excludes)
+        date_sql = ChunkRepository._DOC_DATE_SQL
+        total = (
+            await self.session.execute(
+                text(f"SELECT COUNT(*) FROM documents d WHERE {where}"), params
+            )
+        ).scalar() or 0
+        rows = await self.session.execute(
+            text(f"""
+                SELECT d.id FROM documents d WHERE {where}
+                ORDER BY {date_sql} DESC, d.id DESC
+                LIMIT :limit OFFSET :offset
+            """),
+            {**params, "limit": per_page, "offset": (page - 1) * per_page},
+        )
+        return [r[0] for r in rows.fetchall()], total
+
+    async def facets(self) -> list[tuple[str | None, str | None]]:
+        """(category, effective date) of every document in the library."""
+        date_sql = ChunkRepository._DOC_DATE_SQL
+        rows = await self.session.execute(
+            text(f"SELECT LOWER(d.category), SUBSTR({date_sql}, 1, 10) FROM documents d")
+        )
+        return [(r[0], r[1]) for r in rows.fetchall()]
+
     async def get_by_id(self, doc_id: int) -> Document | None:
         result = await self.session.execute(select(Document).where(Document.id == doc_id))
         return result.scalar_one_or_none()
@@ -330,12 +364,59 @@ class ChunkRepository:
         "COALESCE(d.document_date, d.created_date, d.file_modified_at, d.ingested_at)"
     )
 
+    @classmethod
+    def _filter_sql(
+        cls, categories: tuple[str, ...] | None, year: str | None, other_excludes: tuple[str, ...] = ()
+    ) -> tuple[str, dict]:
+        """WHERE fragment (always starting with ``1=1``) for category/year filters.
+
+        ``categories`` is a tuple of raw stored values; an empty tuple means the
+        "other" group: no category, or one outside ``other_excludes``.
+        """
+        clauses = ["1=1"]
+        params: dict = {}
+        if categories is not None:
+            if categories:
+                names = [f":cat{i}" for i in range(len(categories))]
+                clauses.append(f"LOWER(d.category) IN ({', '.join(names)})")
+                params.update({f"cat{i}": c for i, c in enumerate(categories)})
+            else:
+                names = [f":ocat{i}" for i in range(len(other_excludes))]
+                params.update({f"ocat{i}": c for i, c in enumerate(other_excludes)})
+                excl = f" OR LOWER(d.category) NOT IN ({', '.join(names)})" if names else ""
+                clauses.append(f"(d.category IS NULL OR d.category = ''{excl})")
+        if year:
+            clauses.append(f"SUBSTR({cls._DOC_DATE_SQL}, 1, 4) = :year")
+            params["year"] = year
+        return " AND ".join(clauses), params
+
+    async def fulltext_facets(self, query: str) -> list[tuple[str | None, str | None]]:
+        """(category, effective date) of each distinct matching document."""
+        parsed = parse_query(query)
+        hits = _hits_cte(parsed)
+        if hits is None:
+            return []
+        hits_sql, params = hits
+        rows = await self.session.execute(
+            text(f"""
+                {hits_sql}
+                SELECT DISTINCT d.id, LOWER(d.category), SUBSTR({self._DOC_DATE_SQL}, 1, 10)
+                FROM best JOIN chunks c ON c.id = best.id
+                JOIN documents d ON d.id = c.document_id
+            """),
+            params,
+        )
+        return [(r[1], r[2]) for r in rows.fetchall()]
+
     async def fulltext_search(
         self,
         query: str,
         page: int = 1,
         per_page: int = 50,
         sort: str = "date",
+        categories: tuple[str, ...] | None = None,
+        year: str | None = None,
+        other_excludes: tuple[str, ...] = (),
     ) -> tuple[list[dict], int]:
         """Full-text search over chunk text and document metadata.
 
@@ -351,8 +432,20 @@ class ChunkRepository:
             return [], 0
         hits_sql, params = hits
 
+        where, fparams = self._filter_sql(categories, year, other_excludes)
+        params = {**params, **fparams}
+
         total = (
-            await self.session.execute(text(f"{hits_sql} SELECT COUNT(*) FROM best"), params)
+            await self.session.execute(
+                text(f"""
+                    {hits_sql}
+                    SELECT COUNT(*) FROM best
+                    JOIN chunks c ON c.id = best.id
+                    JOIN documents d ON d.id = c.document_id
+                    WHERE {where}
+                """),
+                params,
+            )
         ).scalar() or 0
 
         # Ordering is applied in SQL so that pagination windows over the whole
@@ -376,6 +469,7 @@ class ChunkRepository:
                 FROM best
                 JOIN chunks c ON c.id = best.id
                 JOIN documents d ON d.id = c.document_id
+                WHERE {where}
                 ORDER BY {order_by}
                 LIMIT :limit OFFSET :offset
             """),

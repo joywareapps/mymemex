@@ -1,0 +1,900 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T14:23:52+00:00",
+  "title": "Design System: MyMemex",
+  "extensions": {
+    "colorMeta": {
+      "program-blue": {
+        "role": "primary",
+        "displayName": "Program Blue",
+        "canonical": "#14213d",
+        "purpose": "Rail in both themes, theme colour, search button and structural ink.",
+        "tonalRamp": [
+          "oklch(15% 0.017 264)",
+          "oklch(26% 0.036 264)",
+          "oklch(38% 0.049 264)",
+          "oklch(49% 0.055 264)",
+          "oklch(61% 0.055 264)",
+          "oklch(72% 0.049 264)",
+          "oklch(84% 0.036 264)",
+          "oklch(95% 0.017 264)"
+        ]
+      },
+      "program-blue-active": {
+        "role": "primary",
+        "displayName": "Program Blue Active",
+        "canonical": "#26396a",
+        "purpose": "Current rail item.",
+        "tonalRamp": [
+          "oklch(15% 0.027 266)",
+          "oklch(26% 0.057 266)",
+          "oklch(38% 0.077 266)",
+          "oklch(49% 0.087 266)",
+          "oklch(61% 0.087 266)",
+          "oklch(72% 0.077 266)",
+          "oklch(84% 0.057 266)",
+          "oklch(95% 0.027 266)"
+        ]
+      },
+      "program-blue-rule": {
+        "role": "primary",
+        "displayName": "Rail Rule",
+        "canonical": "#2a3a5e",
+        "purpose": "Rule inside the rail.",
+        "tonalRamp": [
+          "oklch(15% 0.020 265)",
+          "oklch(26% 0.043 265)",
+          "oklch(38% 0.058 265)",
+          "oklch(49% 0.066 265)",
+          "oklch(61% 0.066 265)",
+          "oklch(72% 0.058 265)",
+          "oklch(84% 0.043 265)",
+          "oklch(95% 0.020 265)"
+        ]
+      },
+      "rail-ink": {
+        "role": "primary",
+        "displayName": "Rail Ink",
+        "canonical": "#eef1f6",
+        "purpose": "Brand and toggle text on the rail.",
+        "tonalRamp": [
+          "oklch(15% 0.002 261)",
+          "oklch(26% 0.005 261)",
+          "oklch(38% 0.006 261)",
+          "oklch(49% 0.007 261)",
+          "oklch(61% 0.007 261)",
+          "oklch(72% 0.006 261)",
+          "oklch(84% 0.005 261)",
+          "oklch(95% 0.002 261)"
+        ]
+      },
+      "rail-muted": {
+        "role": "primary",
+        "displayName": "Rail Muted",
+        "canonical": "#a9b4c6",
+        "purpose": "Idle rail links and rail status.",
+        "tonalRamp": [
+          "oklch(15% 0.009 260)",
+          "oklch(26% 0.018 260)",
+          "oklch(38% 0.025 260)",
+          "oklch(49% 0.028 260)",
+          "oklch(61% 0.028 260)",
+          "oklch(72% 0.025 260)",
+          "oklch(84% 0.018 260)",
+          "oklch(95% 0.009 260)"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Cool Ground",
+        "canonical": "#f3f5f4",
+        "purpose": "Page background.",
+        "tonalRamp": [
+          "oklch(15% 0.001 165)",
+          "oklch(26% 0.002 165)",
+          "oklch(38% 0.002 165)",
+          "oklch(49% 0.002 165)",
+          "oklch(61% 0.002 165)",
+          "oklch(72% 0.002 165)",
+          "oklch(84% 0.002 165)",
+          "oklch(95% 0.001 165)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#ffffff",
+        "purpose": "Search field.",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(26% 0.000 90)",
+          "oklch(38% 0.000 90)",
+          "oklch(49% 0.000 90)",
+          "oklch(61% 0.000 90)",
+          "oklch(72% 0.000 90)",
+          "oklch(84% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "sunken": {
+        "role": "neutral",
+        "displayName": "Sunken",
+        "canonical": "#e3e8ec",
+        "purpose": "Facet bar tracks, syntax chips.",
+        "tonalRamp": [
+          "oklch(15% 0.002 242)",
+          "oklch(26% 0.005 242)",
+          "oklch(38% 0.007 242)",
+          "oklch(49% 0.008 242)",
+          "oklch(61% 0.008 242)",
+          "oklch(72% 0.007 242)",
+          "oklch(84% 0.005 242)",
+          "oklch(95% 0.002 242)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#14213d",
+        "purpose": "Primary text.",
+        "tonalRamp": [
+          "oklch(15% 0.017 264)",
+          "oklch(26% 0.036 264)",
+          "oklch(38% 0.049 264)",
+          "oklch(49% 0.055 264)",
+          "oklch(61% 0.055 264)",
+          "oklch(72% 0.049 264)",
+          "oklch(84% 0.036 264)",
+          "oklch(95% 0.017 264)"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Ink 2",
+        "canonical": "#33415a",
+        "purpose": "Snippets and secondary text.",
+        "tonalRamp": [
+          "oklch(15% 0.014 262)",
+          "oklch(26% 0.030 262)",
+          "oklch(38% 0.041 262)",
+          "oklch(49% 0.046 262)",
+          "oklch(61% 0.046 262)",
+          "oklch(72% 0.041 262)",
+          "oklch(84% 0.030 262)",
+          "oklch(95% 0.014 262)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#56636f",
+        "purpose": "Metadata, counts, weak dates, waiting stamps.",
+        "tonalRamp": [
+          "oklch(15% 0.008 246)",
+          "oklch(26% 0.016 246)",
+          "oklch(38% 0.022 246)",
+          "oklch(49% 0.025 246)",
+          "oklch(61% 0.025 246)",
+          "oklch(72% 0.022 246)",
+          "oklch(84% 0.016 246)",
+          "oklch(95% 0.008 246)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#d7dde1",
+        "purpose": "1px hairlines between rows.",
+        "tonalRamp": [
+          "oklch(15% 0.003 237)",
+          "oklch(26% 0.005 237)",
+          "oklch(38% 0.007 237)",
+          "oklch(49% 0.008 237)",
+          "oklch(61% 0.008 237)",
+          "oklch(72% 0.007 237)",
+          "oklch(84% 0.005 237)",
+          "oklch(95% 0.003 237)"
+        ]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Rule Strong",
+        "canonical": "#14213d",
+        "purpose": "2px structural lines and the search button.",
+        "tonalRamp": [
+          "oklch(15% 0.017 264)",
+          "oklch(26% 0.036 264)",
+          "oklch(38% 0.049 264)",
+          "oklch(49% 0.055 264)",
+          "oklch(61% 0.055 264)",
+          "oklch(72% 0.049 264)",
+          "oklch(84% 0.036 264)",
+          "oklch(95% 0.017 264)"
+        ]
+      },
+      "link": {
+        "role": "signal",
+        "displayName": "Link",
+        "canonical": "#22609e",
+        "purpose": "Inline links that are not result titles.",
+        "tonalRamp": [
+          "oklch(15% 0.035 252)",
+          "oklch(26% 0.076 252)",
+          "oklch(38% 0.103 252)",
+          "oklch(49% 0.116 252)",
+          "oklch(61% 0.116 252)",
+          "oklch(72% 0.103 252)",
+          "oklch(84% 0.076 252)",
+          "oklch(95% 0.035 252)"
+        ]
+      },
+      "mark": {
+        "role": "signal",
+        "displayName": "Highlighter",
+        "canonical": "#ffe0b8",
+        "purpose": "Search-match marks, selection, demo strip.",
+        "tonalRamp": [
+          "oklch(15% 0.019 74)",
+          "oklch(26% 0.040 74)",
+          "oklch(38% 0.054 74)",
+          "oklch(49% 0.061 74)",
+          "oklch(61% 0.061 74)",
+          "oklch(72% 0.054 74)",
+          "oklch(84% 0.040 74)",
+          "oklch(95% 0.019 74)"
+        ]
+      },
+      "danger": {
+        "role": "signal",
+        "displayName": "Stamp Red",
+        "canonical": "#b3261e",
+        "purpose": "Errors and failure stamps only.",
+        "tonalRamp": [
+          "oklch(15% 0.053 29)",
+          "oklch(26% 0.115 29)",
+          "oklch(38% 0.155 29)",
+          "oklch(49% 0.176 29)",
+          "oklch(61% 0.176 29)",
+          "oklch(72% 0.155 29)",
+          "oklch(84% 0.115 29)",
+          "oklch(95% 0.053 29)"
+        ]
+      },
+      "focus": {
+        "role": "signal",
+        "displayName": "Focus",
+        "canonical": "#3d8fd6",
+        "purpose": "Focus outlines, caret, selected-year band.",
+        "tonalRamp": [
+          "oklch(15% 0.040 248)",
+          "oklch(26% 0.086 248)",
+          "oklch(38% 0.116 248)",
+          "oklch(49% 0.131 248)",
+          "oklch(61% 0.131 248)",
+          "oklch(72% 0.116 248)",
+          "oklch(84% 0.086 248)",
+          "oklch(95% 0.040 248)"
+        ]
+      },
+      "cat-insurance": {
+        "role": "category",
+        "displayName": "Insurance Sky",
+        "canonical": "#2f7fc7",
+        "purpose": "Insurance pictogram tile, facet bar, timeline dot.",
+        "tonalRamp": [
+          "oklch(15% 0.040 249)",
+          "oklch(26% 0.087 249)",
+          "oklch(38% 0.117 249)",
+          "oklch(49% 0.133 249)",
+          "oklch(61% 0.133 249)",
+          "oklch(72% 0.117 249)",
+          "oklch(84% 0.087 249)",
+          "oklch(95% 0.040 249)"
+        ]
+      },
+      "cat-invoice": {
+        "role": "category",
+        "displayName": "Invoice Orange",
+        "canonical": "#c8640f",
+        "purpose": "Invoices and receipts.",
+        "tonalRamp": [
+          "oklch(15% 0.046 52)",
+          "oklch(26% 0.098 52)",
+          "oklch(38% 0.132 52)",
+          "oklch(49% 0.150 52)",
+          "oklch(61% 0.150 52)",
+          "oklch(72% 0.132 52)",
+          "oklch(84% 0.098 52)",
+          "oklch(95% 0.046 52)"
+        ]
+      },
+      "cat-tax": {
+        "role": "category",
+        "displayName": "Tax Ink",
+        "canonical": "#14213d",
+        "purpose": "Tax paperwork.",
+        "tonalRamp": [
+          "oklch(15% 0.017 264)",
+          "oklch(26% 0.036 264)",
+          "oklch(38% 0.049 264)",
+          "oklch(49% 0.055 264)",
+          "oklch(61% 0.055 264)",
+          "oklch(72% 0.049 264)",
+          "oklch(84% 0.036 264)",
+          "oklch(95% 0.017 264)"
+        ]
+      },
+      "cat-health": {
+        "role": "category",
+        "displayName": "Health Green",
+        "canonical": "#2f8a57",
+        "purpose": "Medical paperwork.",
+        "tonalRamp": [
+          "oklch(15% 0.035 155)",
+          "oklch(26% 0.075 155)",
+          "oklch(38% 0.102 155)",
+          "oklch(49% 0.115 155)",
+          "oklch(61% 0.115 155)",
+          "oklch(72% 0.102 155)",
+          "oklch(84% 0.075 155)",
+          "oklch(95% 0.035 155)"
+        ]
+      },
+      "cat-contract": {
+        "role": "category",
+        "displayName": "Contract Slate",
+        "canonical": "#6b7780",
+        "purpose": "Contracts and legal.",
+        "tonalRamp": [
+          "oklch(15% 0.006 240)",
+          "oklch(26% 0.013 240)",
+          "oklch(38% 0.017 240)",
+          "oklch(49% 0.020 240)",
+          "oklch(61% 0.020 240)",
+          "oklch(72% 0.017 240)",
+          "oklch(84% 0.013 240)",
+          "oklch(95% 0.006 240)"
+        ]
+      },
+      "cat-home": {
+        "role": "category",
+        "displayName": "Home Violet",
+        "canonical": "#7357ad",
+        "purpose": "Home and utilities.",
+        "tonalRamp": [
+          "oklch(15% 0.040 297)",
+          "oklch(26% 0.085 297)",
+          "oklch(38% 0.116 297)",
+          "oklch(49% 0.131 297)",
+          "oklch(61% 0.131 297)",
+          "oklch(72% 0.116 297)",
+          "oklch(84% 0.085 297)",
+          "oklch(95% 0.040 297)"
+        ]
+      },
+      "cat-bank": {
+        "role": "category",
+        "displayName": "Bank Teal",
+        "canonical": "#217079",
+        "purpose": "Bank statements and financial.",
+        "tonalRamp": [
+          "oklch(15% 0.022 206)",
+          "oklch(26% 0.048 206)",
+          "oklch(38% 0.065 206)",
+          "oklch(49% 0.074 206)",
+          "oklch(61% 0.074 206)",
+          "oklch(72% 0.065 206)",
+          "oklch(84% 0.048 206)",
+          "oklch(95% 0.022 206)"
+        ]
+      },
+      "cat-work": {
+        "role": "category",
+        "displayName": "Work Slate Blue",
+        "canonical": "#4c5a78",
+        "purpose": "Work documents.",
+        "tonalRamp": [
+          "oklch(15% 0.016 265)",
+          "oklch(26% 0.033 265)",
+          "oklch(38% 0.045 265)",
+          "oklch(49% 0.051 265)",
+          "oklch(61% 0.051 265)",
+          "oklch(72% 0.045 265)",
+          "oklch(84% 0.033 265)",
+          "oklch(95% 0.016 265)"
+        ]
+      },
+      "ground-dark": {
+        "role": "neutral",
+        "displayName": "Cool Ground (dark)",
+        "canonical": "#0c1220",
+        "purpose": "Page background.",
+        "tonalRamp": [
+          "oklch(15% 0.009 266)",
+          "oklch(26% 0.020 266)",
+          "oklch(38% 0.026 266)",
+          "oklch(49% 0.030 266)",
+          "oklch(61% 0.030 266)",
+          "oklch(72% 0.026 266)",
+          "oklch(84% 0.020 266)",
+          "oklch(95% 0.009 266)"
+        ]
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "Surface (dark)",
+        "canonical": "#131b2c",
+        "purpose": "Search field.",
+        "tonalRamp": [
+          "oklch(15% 0.011 264)",
+          "oklch(26% 0.023 264)",
+          "oklch(38% 0.031 264)",
+          "oklch(49% 0.035 264)",
+          "oklch(61% 0.035 264)",
+          "oklch(72% 0.031 264)",
+          "oklch(84% 0.023 264)",
+          "oklch(95% 0.011 264)"
+        ]
+      },
+      "sunken-dark": {
+        "role": "neutral",
+        "displayName": "Sunken (dark)",
+        "canonical": "#1b2538",
+        "purpose": "Facet bar tracks, syntax chips.",
+        "tonalRamp": [
+          "oklch(15% 0.012 263)",
+          "oklch(26% 0.025 263)",
+          "oklch(38% 0.034 263)",
+          "oklch(49% 0.038 263)",
+          "oklch(61% 0.038 263)",
+          "oklch(72% 0.034 263)",
+          "oklch(84% 0.025 263)",
+          "oklch(95% 0.012 263)"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Ink (dark)",
+        "canonical": "#e7ebf2",
+        "purpose": "Primary text.",
+        "tonalRamp": [
+          "oklch(15% 0.003 262)",
+          "oklch(26% 0.007 262)",
+          "oklch(38% 0.009 262)",
+          "oklch(49% 0.010 262)",
+          "oklch(61% 0.010 262)",
+          "oklch(72% 0.009 262)",
+          "oklch(84% 0.007 262)",
+          "oklch(95% 0.003 262)"
+        ]
+      },
+      "ink-2-dark": {
+        "role": "neutral",
+        "displayName": "Ink 2 (dark)",
+        "canonical": "#c4ccd8",
+        "purpose": "Snippets and secondary text.",
+        "tonalRamp": [
+          "oklch(15% 0.006 258)",
+          "oklch(26% 0.012 258)",
+          "oklch(38% 0.016 258)",
+          "oklch(49% 0.019 258)",
+          "oklch(61% 0.019 258)",
+          "oklch(72% 0.016 258)",
+          "oklch(84% 0.012 258)",
+          "oklch(95% 0.006 258)"
+        ]
+      },
+      "muted-dark": {
+        "role": "neutral",
+        "displayName": "Muted (dark)",
+        "canonical": "#9aa6b8",
+        "purpose": "Metadata, counts, weak dates, waiting stamps.",
+        "tonalRamp": [
+          "oklch(15% 0.009 258)",
+          "oklch(26% 0.019 258)",
+          "oklch(38% 0.026 258)",
+          "oklch(49% 0.029 258)",
+          "oklch(61% 0.029 258)",
+          "oklch(72% 0.026 258)",
+          "oklch(84% 0.019 258)",
+          "oklch(95% 0.009 258)"
+        ]
+      },
+      "rule-dark": {
+        "role": "neutral",
+        "displayName": "Rule (dark)",
+        "canonical": "#253049",
+        "purpose": "1px hairlines between rows.",
+        "tonalRamp": [
+          "oklch(15% 0.014 266)",
+          "oklch(26% 0.031 266)",
+          "oklch(38% 0.042 266)",
+          "oklch(49% 0.047 266)",
+          "oklch(61% 0.047 266)",
+          "oklch(72% 0.042 266)",
+          "oklch(84% 0.031 266)",
+          "oklch(95% 0.014 266)"
+        ]
+      },
+      "rule-strong-dark": {
+        "role": "neutral",
+        "displayName": "Rule Strong (dark)",
+        "canonical": "#c9d2e0",
+        "purpose": "2px structural lines and the search button.",
+        "tonalRamp": [
+          "oklch(15% 0.007 259)",
+          "oklch(26% 0.014 259)",
+          "oklch(38% 0.019 259)",
+          "oklch(49% 0.021 259)",
+          "oklch(61% 0.021 259)",
+          "oklch(72% 0.019 259)",
+          "oklch(84% 0.014 259)",
+          "oklch(95% 0.007 259)"
+        ]
+      },
+      "link-dark": {
+        "role": "signal",
+        "displayName": "Link (dark)",
+        "canonical": "#8cbcec",
+        "purpose": "Inline links that are not result titles.",
+        "tonalRamp": [
+          "oklch(15% 0.026 249)",
+          "oklch(26% 0.055 249)",
+          "oklch(38% 0.075 249)",
+          "oklch(49% 0.085 249)",
+          "oklch(61% 0.085 249)",
+          "oklch(72% 0.075 249)",
+          "oklch(84% 0.055 249)",
+          "oklch(95% 0.026 249)"
+        ]
+      },
+      "mark-dark": {
+        "role": "signal",
+        "displayName": "Highlighter (dark)",
+        "canonical": "rgba(239, 138, 43, .34)",
+        "purpose": "Search-match marks, selection, demo strip."
+      },
+      "danger-dark": {
+        "role": "signal",
+        "displayName": "Stamp Red (dark)",
+        "canonical": "#f07a70",
+        "purpose": "Errors and failure stamps only.",
+        "tonalRamp": [
+          "oklch(15% 0.044 26)",
+          "oklch(26% 0.095 26)",
+          "oklch(38% 0.128 26)",
+          "oklch(49% 0.145 26)",
+          "oklch(61% 0.145 26)",
+          "oklch(72% 0.128 26)",
+          "oklch(84% 0.095 26)",
+          "oklch(95% 0.044 26)"
+        ]
+      },
+      "focus-dark": {
+        "role": "signal",
+        "displayName": "Focus (dark)",
+        "canonical": "#6aaef0",
+        "purpose": "Focus outlines, caret, selected-year band.",
+        "tonalRamp": [
+          "oklch(15% 0.036 249)",
+          "oklch(26% 0.076 249)",
+          "oklch(38% 0.104 249)",
+          "oklch(49% 0.117 249)",
+          "oklch(61% 0.117 249)",
+          "oklch(72% 0.104 249)",
+          "oklch(84% 0.076 249)",
+          "oklch(95% 0.036 249)"
+        ]
+      },
+      "program-blue-rule-dark": {
+        "role": "primary",
+        "displayName": "Rail Rule (dark)",
+        "canonical": "#24345a",
+        "purpose": "Rule inside the rail.",
+        "tonalRamp": [
+          "oklch(15% 0.021 265)",
+          "oklch(26% 0.045 265)",
+          "oklch(38% 0.062 265)",
+          "oklch(49% 0.070 265)",
+          "oklch(61% 0.070 265)",
+          "oklch(72% 0.062 265)",
+          "oklch(84% 0.045 265)",
+          "oklch(95% 0.021 265)"
+        ]
+      },
+      "cat-tax-dark": {
+        "role": "category",
+        "displayName": "Tax Ink (dark)",
+        "canonical": "#42588f",
+        "purpose": "Tax paperwork.",
+        "tonalRamp": [
+          "oklch(15% 0.028 266)",
+          "oklch(26% 0.060 266)",
+          "oklch(38% 0.082 266)",
+          "oklch(49% 0.092 266)",
+          "oklch(61% 0.092 266)",
+          "oklch(72% 0.082 266)",
+          "oklch(84% 0.060 266)",
+          "oklch(95% 0.028 266)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "section-head": {
+        "displayName": "Section Head",
+        "purpose": "Condensed caps heading of a real section; also the rail Admin label at 12px."
+      },
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "MyMemex in the rail (21px on phones)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Empty-state headings."
+      },
+      "query": {
+        "displayName": "Query",
+        "purpose": "Text typed in the search box (18px on phones)."
+      },
+      "date-figure": {
+        "displayName": "Date Figure",
+        "purpose": "Document date in each result row; muted 500 when weak."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Result titles (18px on phones)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text and rail links (500)."
+      },
+      "body-small": {
+        "displayName": "Body Small",
+        "purpose": "Sender, facts, snippets, facets."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Hints, counts, sort control, stamp notes."
+      },
+      "stamp": {
+        "displayName": "Stamp",
+        "purpose": "State stamps, uppercase."
+      }
+    },
+    "shadows": [],
+    "insetStrokes": [
+      {
+        "name": "outline-unclassified",
+        "value": "inset 0 0 0 2px var(--muted)",
+        "purpose": "Outlined tile for documents without a known category."
+      },
+      {
+        "name": "year-band-edges",
+        "value": "inset 2px 0 0 var(--focus), inset -2px 0 0 var(--focus)",
+        "purpose": "Edges of the selected-year band in the document-date strip."
+      }
+    ],
+    "focusRing": {
+      "value": "2px solid var(--focus)",
+      "offset": "2px",
+      "rowOffset": "4px"
+    },
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(.23, 1, .32, 1)",
+        "purpose": "The only easing curve."
+      },
+      {
+        "name": "color-change",
+        "value": "150ms",
+        "purpose": "Hover colour and background changes, toast fade."
+      },
+      {
+        "name": "press",
+        "value": "transform: scale(.97) over 120ms",
+        "purpose": "Buttons and pager links on :active."
+      },
+      {
+        "name": "rail-open",
+        "value": "clip-path inset(0 0 100% 0) to inset(0) over 220ms",
+        "purpose": "Phone menu reveal under the top bar."
+      },
+      {
+        "name": "disclosure-chevron",
+        "value": "rotate(180deg) over 200ms",
+        "purpose": "Phone filter disclosure."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "1ms",
+        "purpose": "All animation and transition durations under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "max-width: 899px",
+        "purpose": "Rail becomes a 56px top bar; filters fold into a closed disclosure; rows become one text column."
+      },
+      {
+        "name": "wide",
+        "value": "min-width: 900px"
+      }
+    ],
+    "formats": {
+      "money": "1.284,00 €",
+      "date": "dd.mm.yyyy",
+      "source": "src/mymemex/web/formatting.py"
+    },
+    "pictograms": {
+      "grid": "24-unit viewBox, solid fills",
+      "source": "src/mymemex/web/templates/_pictograms.html",
+      "mapping": "src/mymemex/services/categories.py",
+      "categories": {
+        "insurance": "pg-shield",
+        "invoice": "pg-bill",
+        "tax": "pg-tax",
+        "health": "pg-health",
+        "contract": "pg-contract",
+        "home": "pg-home",
+        "bank": "pg-bank",
+        "work": "pg-work",
+        "other": "pg-doc"
+      }
+    },
+    "migration": {
+      "migrated": [
+        "templates/base.html (shell)",
+        "templates/search.html"
+      ],
+      "legacyTailwindInsideShell": [
+        "documents list",
+        "document detail",
+        "tags",
+        "upload",
+        "admin pages"
+      ],
+      "pending": [
+        "website/ adopts this world in Persuade mode"
+      ]
+    },
+    "openDecisions": [
+      "Final pictogram set and mapping to extractor categories (Bank and Work added during build)",
+      "Self-host Barlow and Barlow Condensed (currently Google Fonts)",
+      "Logo mark (rail currently uses the ui-docs archive-box glyph)"
+    ]
+  },
+  "components": [
+    {
+      "name": "Search Box",
+      "kind": "input",
+      "refersTo": "searchbar",
+      "description": "64px search band with 2px ink border, mode select and solid submit block.",
+      "html": "<form class=\"ds-searchbar\" role=\"search\" onsubmit=\"return false\"><input type=\"search\" placeholder=\"Search documents\" aria-label=\"Search documents\"><select aria-label=\"Search mode\"><option>Words</option><option>Words + meaning</option></select><button type=\"submit\">Search</button></form>",
+      "css": ":host{--ground:#f3f5f4;--surface:#fff;--sunken:#e3e8ec;--ink:#14213d;--ink-2:#33415a;--muted:#56636f;--rule:#d7dde1;--rule-strong:#14213d;--danger:#b3261e;--focus:#3d8fd6;--mark:#ffe0b8;--rail:#14213d;--rail-active:#26396a;--rail-muted:#a9b4c6;--ease-out:cubic-bezier(.23,1,.32,1);font-family:'Barlow',ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}.ds-searchbar{display:flex;align-items:stretch;min-height:64px;background:var(--surface);border:2px solid var(--rule-strong)}.ds-searchbar:focus-within{outline:2px solid var(--focus);outline-offset:2px}.ds-searchbar input{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:0 20px;font:500 22px 'Barlow',sans-serif;color:var(--ink)}.ds-searchbar input::placeholder{color:var(--muted);font-weight:400}.ds-searchbar select{border:0;border-left:1px solid var(--rule);background:transparent;color:var(--ink-2);font:500 15px 'Barlow',sans-serif;padding:0 14px}.ds-searchbar button{border:0;background:var(--rule-strong);color:#fff;padding:0 30px;font:600 18px 'Barlow',sans-serif;cursor:pointer;transition:transform 120ms var(--ease-out)}.ds-searchbar button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}.ds-searchbar button:active{transform:scale(.97)}"
+    },
+    {
+      "name": "Pictogram Tile",
+      "kind": "custom",
+      "refersTo": "pictogram-tile-lg",
+      "description": "Square category tile, white solid glyph on the category fill; unclassified is outlined.",
+      "html": "<span class=\"ds-pic\" style=\"--c:#2f7fc7\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 2l8 3v6c0 5-3.4 9.2-8 11-4.6-1.8-8-6-8-11V5z\"/></svg></span><span class=\"ds-pic\" style=\"--c:#c8640f\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill-rule=\"evenodd\" d=\"M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2zM8 7h8v2H8zm0 4h8v2H8z\"/></svg></span><span class=\"ds-pic\" style=\"--c:#2f8a57\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9 3h6v6h6v6h-6v6H9v-6H3V9h6z\"/></svg></span><span class=\"ds-pic ds-pic-other\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill-rule=\"evenodd\" d=\"M5 2h9l5 5v15H5zM7 4v16h10V8h-4V4z\"/></svg></span>",
+      "css": ":host{--ground:#f3f5f4;--surface:#fff;--sunken:#e3e8ec;--ink:#14213d;--ink-2:#33415a;--muted:#56636f;--rule:#d7dde1;--rule-strong:#14213d;--danger:#b3261e;--focus:#3d8fd6;--mark:#ffe0b8;--rail:#14213d;--rail-active:#26396a;--rail-muted:#a9b4c6;--ease-out:cubic-bezier(.23,1,.32,1);font-family:'Barlow',ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}.ds-pic{width:48px;height:48px;display:inline-grid;place-items:center;background:var(--c);margin-right:8px}.ds-pic svg{width:30px;height:30px;fill:#fff}.ds-pic-other{background:transparent;box-shadow:inset 0 0 0 2px var(--muted)}.ds-pic-other svg{fill:var(--muted)}"
+    },
+    {
+      "name": "Result Row",
+      "kind": "card",
+      "refersTo": "result-row",
+      "description": "Hairline-separated row: pictogram, title, sender, facts line, snippet, document date.",
+      "html": "<article class=\"ds-row\"><span class=\"ds-pic\" style=\"--c:#2f7fc7\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 2l8 3v6c0 5-3.4 9.2-8 11-4.6-1.8-8-6-8-11V5z\"/></svg></span><div><h3><a href=\"#\">Hausratversicherung · Nachtrag zum Versicherungsschein</a></h3><p class=\"ds-from\">HUK-COBURG · page 1 of 2</p><p class=\"ds-facts\">Deductible <b>150,00 €</b><span class=\"ds-sep\">·</span>518-22093</p><p class=\"ds-snip\">Nachtrag zum <mark>Versicherung</mark>sschein der Hausrat<mark>versicherung</mark>.</p></div><div class=\"ds-when\"><strong>18.03.2025</strong></div></article>",
+      "css": ":host{--ground:#f3f5f4;--surface:#fff;--sunken:#e3e8ec;--ink:#14213d;--ink-2:#33415a;--muted:#56636f;--rule:#d7dde1;--rule-strong:#14213d;--danger:#b3261e;--focus:#3d8fd6;--mark:#ffe0b8;--rail:#14213d;--rail-active:#26396a;--rail-muted:#a9b4c6;--ease-out:cubic-bezier(.23,1,.32,1);font-family:'Barlow',ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}.ds-row{position:relative;display:grid;grid-template-columns:48px minmax(0,1fr) auto;column-gap:20px;padding:18px 0;border-bottom:1px solid var(--rule)}.ds-pic{width:48px;height:48px;display:grid;place-items:center;background:var(--c)}.ds-pic svg{width:30px;height:30px;fill:#fff}.ds-row h3{margin:0;font-size:20px;font-weight:600;line-height:1.25;hyphens:auto;overflow-wrap:break-word}.ds-row h3 a{color:inherit;text-decoration:none}.ds-row h3 a::after{content:'';position:absolute;inset:0}.ds-row:hover h3 a{text-decoration:underline}.ds-row h3 a:focus-visible{outline:none}.ds-row:has(h3 a:focus-visible){outline:2px solid var(--focus);outline-offset:4px}.ds-from{margin:2px 0 0;font-size:15px;color:var(--muted)}.ds-facts{margin:8px 0 0;font-size:15px}.ds-facts b{font-weight:600}.ds-sep{color:var(--muted);margin:0 6px}.ds-snip{margin:6px 0 0;font-size:15px;color:var(--ink-2)}.ds-row mark{background:var(--mark);color:inherit}.ds-when{text-align:right;font-size:14px;color:var(--muted);white-space:nowrap}.ds-when strong{display:block;font-size:22px;line-height:1.2;font-weight:600;color:var(--ink)}"
+    },
+    {
+      "name": "Stamp",
+      "kind": "chip",
+      "refersTo": "stamp",
+      "description": "State shown as a rubber stamp; red for failure, muted for waiting.",
+      "html": "<span class=\"ds-stamp\">Processing failed</span> <span class=\"ds-stamp ds-stamp-wait\">Reading document…</span>",
+      "css": ":host{--ground:#f3f5f4;--surface:#fff;--sunken:#e3e8ec;--ink:#14213d;--ink-2:#33415a;--muted:#56636f;--rule:#d7dde1;--rule-strong:#14213d;--danger:#b3261e;--focus:#3d8fd6;--mark:#ffe0b8;--rail:#14213d;--rail-active:#26396a;--rail-muted:#a9b4c6;--ease-out:cubic-bezier(.23,1,.32,1);font-family:'Barlow',ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}.ds-stamp{display:inline-block;border:2px solid var(--danger);color:var(--danger);font:700 12px/1.3 'Barlow Condensed','Barlow',sans-serif;letter-spacing:.12em;text-transform:uppercase;padding:2px 8px}.ds-stamp-wait{border-color:var(--muted);color:var(--muted)}"
+    },
+    {
+      "name": "Category Facet",
+      "kind": "nav",
+      "refersTo": "pictogram-tile",
+      "description": "Filter link: tile, label, count, and a to-scale bar in the category colour.",
+      "html": "<a class=\"ds-facet\" href=\"#\" style=\"--c:#2f7fc7\"><span class=\"ds-pic\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 2l8 3v6c0 5-3.4 9.2-8 11-4.6-1.8-8-6-8-11V5z\"/></svg></span><span>Insurance</span><span class=\"ds-n\">5</span><span class=\"ds-bar\"><i style=\"width:100%\"></i></span></a><a class=\"ds-facet\" href=\"#\" aria-current=\"true\" style=\"--c:#2f8a57\"><span class=\"ds-pic\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9 3h6v6h6v6h-6v6H9v-6H3V9h6z\"/></svg></span><span>Health</span><span class=\"ds-n\">1</span><span class=\"ds-bar\"><i style=\"width:20%\"></i></span></a>",
+      "css": ":host{--ground:#f3f5f4;--surface:#fff;--sunken:#e3e8ec;--ink:#14213d;--ink-2:#33415a;--muted:#56636f;--rule:#d7dde1;--rule-strong:#14213d;--danger:#b3261e;--focus:#3d8fd6;--mark:#ffe0b8;--rail:#14213d;--rail-active:#26396a;--rail-muted:#a9b4c6;--ease-out:cubic-bezier(.23,1,.32,1);font-family:'Barlow',ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}.ds-facet{display:grid;grid-template-columns:28px minmax(0,1fr) auto;column-gap:10px;align-items:center;padding:6px 0;color:var(--ink);text-decoration:none;font-size:15px;width:248px}.ds-pic{width:28px;height:28px;display:grid;place-items:center;background:var(--c)}.ds-pic svg{width:20px;height:20px;fill:#fff}.ds-n{color:var(--muted);font-size:14px}.ds-bar{grid-column:2/4;height:4px;margin-top:4px;background:var(--sunken);position:relative}.ds-bar i{position:absolute;inset:0 auto 0 0;background:var(--c)}.ds-facet[aria-current=true]{font-weight:700}.ds-facet[aria-current=true] .ds-n{color:var(--ink)}.ds-facet:hover span:nth-child(2){text-decoration:underline}.ds-facet:focus-visible{outline:2px solid var(--focus);outline-offset:2px}"
+    },
+    {
+      "name": "Rail Navigation",
+      "kind": "nav",
+      "refersTo": "rail",
+      "description": "Program-blue rail with brand square, links and the current page block.",
+      "html": "<nav class=\"ds-rail\"><div class=\"ds-brand\"><span class=\"ds-mark\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 3h18v5H3zm1 6h16v12H4zm5 3v2h6v-2z\" fill-rule=\"evenodd\"/></svg></span><b>MyMemex</b></div><a href=\"#\" aria-current=\"page\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill-rule=\"evenodd\" d=\"M10 3a7 7 0 015.6 11.2l5.6 5.6-1.4 1.4-5.6-5.6A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10z\"/></svg>Search</a><a href=\"#\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 3h18v5H3zm1 6h16v12H4zm5 3v2h6v-2z\" fill-rule=\"evenodd\"/></svg>Documents</a><div class=\"ds-sep\">Admin</div><a href=\"#\">Settings</a></nav>",
+      "css": ":host{--ground:#f3f5f4;--surface:#fff;--sunken:#e3e8ec;--ink:#14213d;--ink-2:#33415a;--muted:#56636f;--rule:#d7dde1;--rule-strong:#14213d;--danger:#b3261e;--focus:#3d8fd6;--mark:#ffe0b8;--rail:#14213d;--rail-active:#26396a;--rail-muted:#a9b4c6;--ease-out:cubic-bezier(.23,1,.32,1);font-family:'Barlow',ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}.ds-rail{width:232px;background:var(--rail);color:#eef1f6;padding:24px 0 20px}.ds-brand{display:flex;align-items:center;gap:12px;padding:0 24px 24px}.ds-mark{width:36px;height:36px;background:#fff;display:grid;place-items:center}.ds-mark svg{width:24px;height:24px;fill:#14213d}.ds-brand b{font:700 24px/1 'Barlow Condensed','Barlow',sans-serif;letter-spacing:.02em}.ds-rail a{display:flex;align-items:center;gap:12px;padding:9px 24px;font-size:16px;font-weight:500;color:var(--rail-muted);text-decoration:none;transition:background-color 150ms var(--ease-out),color 150ms var(--ease-out)}.ds-rail a svg{width:18px;height:18px;fill:currentColor;opacity:.85}.ds-rail a:hover{color:#fff;background:rgba(255,255,255,.06)}.ds-rail a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}.ds-rail a[aria-current=page]{background:var(--rail-active);color:#fff;font-weight:600}.ds-sep{margin-top:16px;padding:9px 24px 6px;font:600 12px/1.2 'Barlow Condensed','Barlow',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#8994ab}"
+    },
+    {
+      "name": "Pager Link",
+      "kind": "button",
+      "refersTo": "pager-link",
+      "description": "2px outlined square link for previous and next pages.",
+      "html": "<nav class=\"ds-pager\"><a href=\"#\">Previous</a><span>Page 2 of 5</span><a href=\"#\">Next</a></nav>",
+      "css": ":host{--ground:#f3f5f4;--surface:#fff;--sunken:#e3e8ec;--ink:#14213d;--ink-2:#33415a;--muted:#56636f;--rule:#d7dde1;--rule-strong:#14213d;--danger:#b3261e;--focus:#3d8fd6;--mark:#ffe0b8;--rail:#14213d;--rail-active:#26396a;--rail-muted:#a9b4c6;--ease-out:cubic-bezier(.23,1,.32,1);font-family:'Barlow',ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}.ds-pager{display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:15px;color:var(--muted)}.ds-pager a{color:var(--ink);font-weight:600;text-decoration:none;border:2px solid var(--rule-strong);padding:6px 16px;transition:transform 120ms var(--ease-out)}.ds-pager a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}.ds-pager a:active{transform:scale(.97)}"
+    },
+    {
+      "name": "Toast",
+      "kind": "custom",
+      "refersTo": "toast",
+      "description": "Square ink notice, bottom right; red variant for errors; clears after 4s.",
+      "html": "<div class=\"ds-toast\" role=\"status\">Tag added</div><div class=\"ds-toast ds-toast-error\" role=\"status\">Upload failed</div>",
+      "css": ":host{--ground:#f3f5f4;--surface:#fff;--sunken:#e3e8ec;--ink:#14213d;--ink-2:#33415a;--muted:#56636f;--rule:#d7dde1;--rule-strong:#14213d;--danger:#b3261e;--focus:#3d8fd6;--mark:#ffe0b8;--rail:#14213d;--rail-active:#26396a;--rail-muted:#a9b4c6;--ease-out:cubic-bezier(.23,1,.32,1);font-family:'Barlow',ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}.ds-toast{display:inline-block;max-width:24rem;margin:4px;background:var(--ink);color:var(--ground);padding:12px 16px;font-size:15px;font-weight:500;cursor:pointer}.ds-toast-error{background:var(--danger);color:#fff}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Signage Program for Paperwork",
+    "overview": "MyMemex treats a personal archive the way an Ulm-school identity program treats an airport: every kind of document is a pictogram on one strict 24-unit grid, filled in one program colour, so a person finds a document by recognising its kind before they read a word. A program-blue rail (#14213d) frames a cool white ground; inside it, hierarchy is carried by type size and weight in Barlow and Barlow Condensed (DIN 1451 lineage), separated by hairline rules. Nothing floats, nothing is rounded, nothing is boxed for decoration.\n\nThe answer lives in the row. Each result carries the same fixed details in the same places (pictogram, title, sender, one line of extracted facts, document date), and figures are printed the way the paper prints them (1.284,00 €, 12.02.2025) so the screen can be checked against the letter at a glance. System state is never implicit: processing, waiting and failure appear as stamps on the row, and a date that is not the document's own is shown weak and named for what it is.\n\nThe system rejects the grey admin table with one blue accent, and the dark neon AI-landing look. Dark mode turns the ground to deep ink while the rail stays program blue.",
+    "keyCharacteristics": [
+      "One program colour for the shell; colour elsewhere belongs to document categories, links, focus, highlight and errors.",
+      "Square pictogram tiles on a 24-unit grid, white glyphs on category fills.",
+      "Hairline rules between rows; no cards and no shadows in lists.",
+      "Hierarchy from type scale and weight only; tabular figures throughout.",
+      "States as stamps; German number and date formats.",
+      "Phone-first adaptation: the rail becomes a 56px top bar, filters fold into a closed disclosure."
+    ],
+    "rules": [
+      {
+        "name": "The One Program Colour Rule",
+        "body": "The shell is program blue and nothing else; there are no gradients, and no second brand hue competes with it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Category Is The Colour Rule",
+        "body": "A category hue appears only where it identifies that category: its pictogram tile, its facet bar, its timeline dot. Red is reserved for errors and stamps and is never a category.",
+        "section": "colors"
+      },
+      {
+        "name": "The Outlined Unclassified Rule",
+        "body": "A document without a known category gets the plain-page glyph in an outlined tile (2px muted inset), never a filled one.",
+        "section": "colors"
+      },
+      {
+        "name": "The Weight Not Box Rule",
+        "body": "Rank is shown by size and weight; a heavier figure or a larger title does the work a box or a tint would do elsewhere.",
+        "section": "typography"
+      },
+      {
+        "name": "The Paper Format Rule",
+        "body": "Every amount and date is printed in the format on the document (1.284,00 €, 12.02.2025) with tabular figures.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline Not Card Rule",
+        "body": "Lists are rows separated by a 1px rule; no row is a card, and nothing in a list casts a shadow.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Square Corner Rule",
+        "body": "If it has corners, they are square; round shapes are reserved for dots that mark data or status.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** give every document a pictogram tile from services/categories.py, filled with its `--cat-*` colour, and add new categories there and in _pictograms.html together.",
+      "**Do** separate list rows with a 1px Rule (#d7dde1; dark #253049) and draw structural edges at 2px.",
+      "**Do** print amounts as 1.284,00 € and dates as dd.mm.yyyy with tabular figures.",
+      "**Do** show document states as stamps (2px border, Barlow Condensed 700 12px caps), red for failure and muted for waiting.",
+      "**Do** mark a fallback date as weak and name where it came from.",
+      "**Do** let long German compounds wrap with `hyphens: auto` and `overflow-wrap`.",
+      "**Do** keep every press at `scale(.97)` over 120ms and colour changes at 150ms on `cubic-bezier(.23, 1, .32, 1)`, collapsing to 1ms under reduced motion."
+    ],
+    "donts": [
+      "**Don't** round corners on tiles, fields, buttons, chips or stamps; circles are only for data and status dots.",
+      "**Don't** put rows or lists in cards, and don't add shadows.",
+      "**Don't** use a category colour for anything that is not that category, and don't use red for anything but errors and stamps.",
+      "**Don't** fill the unclassified tile; it stays outlined.",
+      "**Don't** add gradients or a second brand hue next to program blue.",
+      "**Don't** use Barlow Condensed caps as a decorative label above headings; it names a real section, a stamp or the wordmark."
+    ]
+  }
+}

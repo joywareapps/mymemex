@@ -1,23 +1,22 @@
 <!DOCTYPE html>
-<html lang="en" class="min-h-screen bg-gray-50">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#14213d">
     <title>{% block title %}MyMemex{% endblock %}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
     <script>
-        tailwind.config = {
-            darkMode: 'class',
-        }
-    </script>
-    <script>
-        // Check local storage or system preference
+        // Theme before first paint, so dark mode never flashes light.
         if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
             document.documentElement.classList.add('dark')
-        } else {
-            document.documentElement.classList.remove('dark')
         }
     </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+    {# Tailwind still styles the pages that have not moved to the signage system yet. #}
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { darkMode: 'class' }</script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <script src="/ui/static/js/htmx.min.js"></script>
     <script>
@@ -32,156 +31,124 @@
             const s = /Z$|[+-]\d{2}:\d{2}$/.test(ts) ? ts : ts + 'Z';
             return new Date(s).toLocaleDateString();
         }
+        // "/" focuses search from anywhere (or opens the search page).
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+            const t = e.target;
+            if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+            e.preventDefault();
+            const q = document.getElementById('q');
+            if (q) { q.focus(); q.select(); } else { window.location = '/ui/search'; }
+        });
     </script>
     <link rel="stylesheet" href="/ui/static/css/style.css">
+    <link rel="stylesheet" href="/ui/static/css/signage.css">
 </head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-200" x-data="{
+{% set path = request.url.path %}
+{% set bare = path.startswith('/ui/login') %}
+<body class="signage" x-data="{
     toast: null,
-    darkMode: localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches),
+    darkMode: document.documentElement.classList.contains('dark'),
     adminOpen: false,
     mobileOpen: false,
     toastTimer: null,
+    status: null,
     init() {
         this.$watch('toast', (v) => {
             clearTimeout(this.toastTimer);
             if (v) this.toastTimer = setTimeout(() => this.toast = null, 4000);
         });
+        {% if not bare %}
+        fetch('/api/v1/status', {credentials: 'same-origin'})
+            .then(r => r.ok ? r.json() : null).then(s => this.status = s).catch(() => {});
+        {% endif %}
     },
     toggleTheme() {
         this.darkMode = !this.darkMode;
         localStorage.theme = this.darkMode ? 'dark' : 'light';
-        if (this.darkMode) {
-            document.documentElement.classList.add('dark');
-        } else {
-            document.documentElement.classList.remove('dark');
-        }
+        document.documentElement.classList.toggle('dark', this.darkMode);
+    },
+    get queueBusy() {
+        if (!this.status) return 0;
+        const q = this.status.queue;
+        return q.pending + q.running + q.waiting_llm;
     }
 }" @toast.window="toast = $event.detail">
 
+{% include "_pictograms.html" %}
+
 {% if demo_mode %}
-<div class="bg-amber-500/10 border-b border-amber-500/30 px-4 py-2 text-center">
-  <span class="text-amber-600 dark:text-amber-400 text-sm font-medium">
-    ⚠️ Demo mode — You're exploring a read-only instance.
-    <a href="https://github.com/joywareapps/mymemex" class="underline hover:text-amber-700 dark:hover:text-amber-300 ml-1">
-      Get your own instance →
-    </a>
-  </span>
+<div class="demo-strip">
+    Demo — you're exploring a read-only archive with sample documents.
+    <a href="https://github.com/joywareapps/mymemex">Run your own MyMemex</a>
 </div>
 {% endif %}
 
-{% set admin_links = ([] if demo_mode else [('/ui/admin/settings','Settings'),('/ui/admin/watch-folders','Watch Folders'),('/ui/admin/routing','Routing Rules'),('/ui/admin/backup','Backup'),('/ui/admin/mcp','MCP'),('/ui/admin/users','Users')]) + [('/ui/admin/queue','Queue'),('/ui/admin/logs','Logs')] %}
-<!-- Navigation -->
-<nav class="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700 transition-colors duration-200" @keydown.escape.window="mobileOpen = false">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex justify-between gap-3 h-14">
-            <div class="flex items-center space-x-8 shrink-0">
-                <a href="/ui/" class="text-lg font-semibold text-gray-900 dark:text-white">MyMemex</a>
-                <div class="hidden sm:flex space-x-4 items-center">
-                    <a href="/ui/" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200">Documents</a>
-                    <a href="/ui/tags" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200">Tags</a>
-                    {% if not demo_mode %}
-                    <a href="/ui/upload" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200">Upload</a>
+{% if bare %}
+<main class="page">
+    {{ self.content() }}
+</main>
+{% else %}
+{% set admin_links = ([] if demo_mode else [('/ui/admin/settings','Settings'),('/ui/admin/watch-folders','Watch folders'),('/ui/admin/routing','Routing rules'),('/ui/admin/backup','Backup'),('/ui/admin/mcp','MCP'),('/ui/admin/users','Users')]) + [('/ui/admin/queue','Queue'),('/ui/admin/logs','Logs')] %}
+{% set main_links = [('/ui/search','Search','ui-search'),('/ui/','Documents','ui-docs'),('/ui/tags','Tags','ui-tag')] + ([] if demo_mode else [('/ui/upload','Upload','ui-upload')]) %}
+<div class="shell">
+    <nav class="rail" aria-label="Main" @keydown.escape.window="mobileOpen = false">
+        <div class="rail-top">
+            <a href="/ui/search" class="brand">
+                <span class="brand-mark"><svg aria-hidden="true"><use href="#ui-docs"/></svg></span>
+                <b>MyMemex</b>
+            </a>
+            <button type="button" class="icon-btn rail-toggle" @click="mobileOpen = !mobileOpen"
+                    :aria-expanded="mobileOpen" aria-controls="rail-body" aria-label="Menu">
+                <svg x-show="!mobileOpen" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+                <svg x-cloak x-show="mobileOpen" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.6 4.2L12 10.6l6.4-6.4 1.4 1.4-6.4 6.4 6.4 6.4-1.4 1.4-6.4-6.4-6.4 6.4-1.4-1.4 6.4-6.4-6.4-6.4z"/></svg>
+            </button>
+        </div>
+        <div id="rail-body" class="rail-body" :class="mobileOpen && 'open'">
+            <div class="rail-nav">
+                {% for href, label, icon in main_links %}
+                {% set on = (path == href) or (href == '/ui/' and path.startswith('/ui/document')) %}
+                <a href="{{ href }}" {% if on %}aria-current="page"{% endif %}><svg aria-hidden="true"><use href="#{{ icon }}"/></svg>{{ label }}</a>
+                {% endfor %}
+                <div class="sep">Admin{% if demo_mode %} · read-only{% endif %}</div>
+                {% for href, label in admin_links %}
+                <a href="{{ href }}" {% if path == href %}aria-current="page"{% endif %}>{{ label }}</a>
+                {% endfor %}
+            </div>
+            <div class="rail-foot">
+                <div x-show="status" x-cloak>
+                    <span class="status-dot" :class="queueBusy && 'busy'"></span><span x-text="status && status.storage.total_documents.toLocaleString('en') + ' documents'"></span><br>
+                    <span x-text="queueBusy ? queueBusy + ' in queue' : 'Queue idle'"></span>
+                </div>
+                {% set llm = request.app.state.config.llm %}
+                <div>{% if llm.provider == 'none' %}No AI model connected{% else %}{{ llm.provider|capitalize }}{% if llm.model %} · {{ llm.model }}{% endif %}{% endif %}</div>
+                <div class="rail-tools">
+                    {% if request.state.auth_enabled and request.state.current_user %}
+                    <span class="who">{{ request.state.current_user.name }}</span>
+                    <button type="button" class="icon-btn"
+                            @click="fetch('/api/v1/auth/logout',{method:'POST',credentials:'same-origin'}).then(()=>window.location='/ui/login')">Sign out</button>
+                    {% elif request.state.auth_enabled %}
+                    <a class="icon-btn who" href="/ui/login" style="justify-items:start;padding:0">Sign in</a>
+                    {% else %}
+                    <span class="who"></span>
                     {% endif %}
-                    <!-- Admin dropdown -->
-                    <div class="relative" @click.outside="adminOpen = false" @keydown.escape.window="adminOpen = false">
-                        <button @click="adminOpen = !adminOpen" :aria-expanded="adminOpen"
-                                class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200 flex items-center gap-1">
-                            Admin
-                            <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                            </svg>
-                        </button>
-                        <div x-cloak x-show="adminOpen" x-transition
-                             class="absolute left-0 mt-1 w-44 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg z-50">
-                            {% if demo_mode %}
-                            <div class="px-4 py-2 text-xs font-semibold text-gray-500 uppercase tracking-wider border-b border-gray-100 dark:border-gray-700">Demo (Read-only)</div>
-                            {% endif %}
-                            {% for href, label in admin_links %}
-                            <a href="{{ href }}" class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">{{ label }}</a>
-                            {% endfor %}
-                        </div>
-                    </div>
+                    <button type="button" class="icon-btn" @click="toggleTheme()" :aria-label="darkMode ? 'Use light theme' : 'Use dark theme'" title="Theme">
+                        <svg x-show="!darkMode" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 15.3A8.5 8.5 0 018.7 4 8.5 8.5 0 1020 15.3z"/></svg>
+                        <svg x-cloak x-show="darkMode" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 7a5 5 0 110 10 5 5 0 010-10zM11 1h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3zM4.2 2.8l2.1 2.1-1.4 1.4-2.1-2.1zm14.9 14.9l2.1 2.1-1.4 1.4-2.1-2.1zM2.8 19.8l2.1-2.1 1.4 1.4-2.1 2.1zM17.7 4.9l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg>
+                    </button>
                 </div>
             </div>
-            <div class="flex items-center gap-2 sm:gap-4 min-w-0 flex-1 justify-end">
-                <form action="/ui/search" method="get" class="flex min-w-0 flex-1 sm:flex-none" role="search">
-                    <input type="search" name="q" placeholder="Search…" aria-label="Search documents"
-                           class="w-full min-w-0 sm:w-64 px-3 py-1.5 text-sm bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 rounded-l-md focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200">
-                    <button type="submit" class="shrink-0 px-3 py-1.5 bg-blue-600 text-white text-sm rounded-r-md hover:bg-blue-700 transition-colors duration-200">
-                        Search
-                    </button>
-                </form>
-                {% if request.state.auth_enabled %}
-                  {% if request.state.current_user %}
-                    <div class="hidden sm:flex items-center gap-3 text-sm">
-                      <span class="text-gray-600 dark:text-gray-400 hidden sm:block">
-                        {{ request.state.current_user.name }}
-                      </span>
-                      <button @click="fetch('/api/v1/auth/logout',{method:'POST',credentials:'same-origin'}).then(()=>window.location='/ui/login')"
-                              class="whitespace-nowrap text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors">
-                        Sign out
-                      </button>
-                    </div>
-                  {% else %}
-                    <a href="/ui/login"
-                       class="hidden sm:inline-block px-3 py-1.5 text-sm font-medium bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors">
-                      Sign in
-                    </a>
-                  {% endif %}
-                {% endif %}
-                <button @click="toggleTheme()" class="shrink-0 p-2 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 focus:outline-none rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200" title="Toggle theme">
-                    <!-- Sun icon -->
-                    <svg x-show="!darkMode" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-                    </svg>
-                    <!-- Moon icon -->
-                    <svg x-show="darkMode" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" style="display: none;">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-                    </svg>
-                </button>
-                <button @click="mobileOpen = !mobileOpen" :aria-expanded="mobileOpen" aria-controls="mobile-menu" aria-label="Menu"
-                        class="sm:hidden shrink-0 p-2 -mr-2 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700">
-                    <svg x-show="!mobileOpen" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
-                    <svg x-cloak x-show="mobileOpen" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-            </div>
         </div>
-    </div>
-    <!-- Mobile menu -->
-    <div id="mobile-menu" x-cloak x-show="mobileOpen" class="sm:hidden border-t border-gray-200 dark:border-gray-700 px-4 py-3 space-y-1">
-        {% set mlink = "block px-3 py-2 rounded-md text-base font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" %}
-        <a href="/ui/" class="{{ mlink }}">Documents</a>
-        <a href="/ui/tags" class="{{ mlink }}">Tags</a>
-        {% if not demo_mode %}<a href="/ui/upload" class="{{ mlink }}">Upload</a>{% endif %}
-        <div class="pt-2 mt-2 border-t border-gray-200 dark:border-gray-700">
-            <div class="px-3 pb-1 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Admin{% if demo_mode %} (read-only){% endif %}</div>
-            {% for href, label in admin_links %}
-            <a href="{{ href }}" class="{{ mlink }}">{{ label }}</a>
-            {% endfor %}
-        </div>
-        {% if request.state.auth_enabled %}
-        <div class="pt-2 mt-2 border-t border-gray-200 dark:border-gray-700">
-            {% if request.state.current_user %}
-            <div class="px-3 py-1 text-sm text-gray-500 dark:text-gray-400 truncate">{{ request.state.current_user.name }}</div>
-            <button @click="fetch('/api/v1/auth/logout',{method:'POST',credentials:'same-origin'}).then(()=>window.location='/ui/login')"
-                    class="{{ mlink }} w-full text-left">Sign out</button>
-            {% else %}
-            <a href="/ui/login" class="{{ mlink }}">Sign in</a>
-            {% endif %}
-        </div>
-        {% endif %}
-    </div>
-</nav>
+    </nav>
 
-<!-- Main Content -->
-<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-    {% block content %}{% endblock %}
-</main>
+    <main class="page {% block page_class %}page-wide{% endblock %}">
+        {% block content %}{% endblock %}
+    </main>
+</div>
+{% endif %}
 
-<!-- Toast Notification -->
-<div x-cloak x-show="toast" x-transition
-     class="fixed top-4 right-4 z-50 max-w-sm px-4 py-3 rounded-md shadow-lg text-sm break-words cursor-pointer"
-     :class="toast?.type === 'error' ? 'bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-100' : 'bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-100'"
+<div x-cloak x-show="toast" x-transition.opacity.duration.150ms
+     class="toast" :class="toast?.type === 'error' && 'error'"
      role="status" aria-live="polite"
      x-text="toast?.message"
      @click="toast = null">

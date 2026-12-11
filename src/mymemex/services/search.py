@@ -6,7 +6,13 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import AppConfig
-from ..storage.repositories import ChunkRepository, DocumentRepository, TagRepository
+from ..storage.repositories import (
+    ChunkRepository,
+    DocumentFieldRepository,
+    DocumentRepository,
+    TagRepository,
+)
+from . import categories as cats
 from .exceptions import ServiceError, ServiceUnavailableError
 
 log = structlog.get_logger()
@@ -21,19 +27,173 @@ class SearchService:
         self.chunk_repo = ChunkRepository(session)
         self.doc_repo = DocumentRepository(session)
         self.tag_repo = TagRepository(session)
+        self.field_repo = DocumentFieldRepository(session)
 
     async def keyword_search(
-        self, query: str, page: int = 1, per_page: int = 20, sort: str = "date"
+        self,
+        query: str,
+        page: int = 1,
+        per_page: int = 20,
+        sort: str = "date",
+        category: str | None = None,
+        year: str | None = None,
     ) -> tuple[list[dict], int]:
         """Full-text keyword search using SQLite FTS5.
 
         sort: "date" (newest document first, default) or "relevance".
+        category: a display group key (see services/categories.py); year: "YYYY".
         """
         rows, total = await self.chunk_repo.fulltext_search(
-            query, page=page, per_page=per_page, sort=sort
+            query, page=page, per_page=per_page, sort=sort,
+            **self._filter_args(category, year),
         )
         results = await self._enrich_keyword_results(rows)
         return results, total
+
+    async def browse(
+        self,
+        page: int = 1,
+        per_page: int = 20,
+        category: str | None = None,
+        year: str | None = None,
+    ) -> tuple[list[dict], int]:
+        """All documents newest-first, optionally filtered; no query needed."""
+        ids, total = await self.doc_repo.browse(
+            page=page, per_page=per_page, **self._filter_args(category, year)
+        )
+        results = []
+        for doc_id in ids:
+            doc = await self.doc_repo.get_by_id(doc_id)
+            if doc:
+                results.append(await self._doc_result(doc))
+        return results, total
+
+    async def facets(self, query: str | None = None) -> dict:
+        """Category counts and a date timeline of the matching documents."""
+        if query:
+            docs = await self.chunk_repo.fulltext_facets(query)
+        else:
+            docs = await self.doc_repo.facets()
+        return self.group_facets(docs)
+
+    # How many years the date strip spans at most (the newest ones).
+    TIMELINE_YEARS = 16
+
+    @classmethod
+    def group_facets(cls, docs: list[tuple[str | None, str | None]]) -> dict:
+        """Group (category, ISO date) pairs into filter counts and a timeline.
+
+        The timeline places every document at its true date on a linear axis
+        from 1 January of the first year to 31 December of the last.
+        """
+        from datetime import date
+
+        counts: dict[str, int] = {}
+        dated: list[tuple[date, str]] = []
+        for raw, iso in docs:
+            key = cats.group_for(raw).key
+            counts[key] = counts.get(key, 0) + 1
+            if iso and len(iso) >= 10:
+                try:
+                    dated.append((date.fromisoformat(iso[:10]), key))
+                except ValueError:
+                    pass
+        groups = [(g, counts[g.key]) for g in cats.all_groups() if counts.get(g.key)]
+
+        timeline = None
+        if dated:
+            dated.sort()
+            y1 = dated[-1][0].year
+            y0 = max(dated[0][0].year, y1 - cls.TIMELINE_YEARS + 1)
+            start, end = date(y0, 1, 1).toordinal(), date(y1 + 1, 1, 1).toordinal()
+            span = end - start
+            years: dict[int, int] = {}
+            dots = []
+            stack: dict[int, int] = {}  # dots per ~week bucket, to stack instead of overlap
+            for d, key in dated:
+                if d.year < y0:
+                    continue
+                years[d.year] = years.get(d.year, 0) + 1
+                left = (d.toordinal() - start) / span * 100
+                bucket = int(left * 1.5)
+                row = stack.get(bucket, 0)
+                stack[bucket] = row + 1
+                dots.append({"left": round(left, 2), "cat": key, "row": min(row, 5), "date": d.isoformat()})
+            timeline = {
+                "dots": dots,
+                "years": [
+                    {
+                        "year": str(y),
+                        "left": round((date(y, 1, 1).toordinal() - start) / span * 100, 2),
+                        "width": round(
+                            (date(y + 1, 1, 1).toordinal() - date(y, 1, 1).toordinal()) / span * 100, 2
+                        ),
+                        "n": years.get(y, 0),
+                    }
+                    for y in range(y0, y1 + 1)
+                ],
+            }
+        return {"categories": groups, "timeline": timeline}
+
+    @staticmethod
+    def matches_filters(result: dict, category: str | None, year: str | None) -> bool:
+        """Post-filter for result lists that were not filtered in SQL (hybrid)."""
+        if category and cats.group_for(result.get("category")).key != category:
+            return False
+        if year and (result.get("effective_date") or "")[:4] != year:
+            return False
+        return True
+
+    @staticmethod
+    def _filter_args(category: str | None, year: str | None) -> dict:
+        group = cats.group_by_key(category)
+        args: dict = {"year": year if year and year.isdigit() and len(year) == 4 else None}
+        if group is not None:
+            args["categories"] = group.raw
+            args["other_excludes"] = cats.KNOWN_RAW
+        return args
+
+    async def _doc_extras(self, doc) -> dict:
+        """Per-document fields the result rows show beside the snippet."""
+        if doc is None:
+            return {"category": None, "fields": [], "status": None,
+                    "last_error": None, "page_count": None, "language": None}
+        fields = await self.field_repo.get_by_document(doc.id)
+        return {
+            "category": doc.category,
+            "fields": [
+                {
+                    "name": f.field_name,
+                    "type": f.field_type,
+                    "text": f.value_text,
+                    "number": f.value_number,
+                    "date": f.value_date,
+                    "currency": f.currency,
+                }
+                for f in fields
+            ],
+            "status": doc.status,
+            "last_error": doc.last_error,
+            "page_count": doc.page_count,
+            "language": doc.language,
+        }
+
+    async def _doc_result(self, doc) -> dict:
+        """Result row for a document listed without a matching chunk (browse)."""
+        tags = await self.tag_repo.get_document_tags(doc.id)
+        document_date, effective_date, date_source = self._doc_dates(doc)
+        return {
+            "document_id": doc.id,
+            "title": doc.title,
+            "original_filename": doc.original_filename,
+            "snippet": None,
+            "summary": doc.summary,
+            "tags": tags,
+            "document_date": document_date,
+            "effective_date": effective_date,
+            "date_source": date_source,
+            **(await self._doc_extras(doc)),
+        }
 
     async def semantic_search(
         self, query: str, limit: int = 10, sort: str = "date"
@@ -245,10 +405,10 @@ class SearchService:
                 "text": row["text"],
                 "rank": row["rank"],
                 "tags": tags,
-                "category": doc.category,
                 "document_date": document_date,
                 "effective_date": effective_date,
                 "date_source": date_source,
+                **(await self._doc_extras(doc)),
             })
 
         return results
@@ -278,6 +438,7 @@ class SearchService:
                 "document_date": document_date,
                 "effective_date": effective_date,
                 "date_source": date_source,
+                **(await self._doc_extras(doc)),
             })
 
         return results
@@ -307,6 +468,7 @@ class SearchService:
                 "document_date": document_date,
                 "effective_date": effective_date,
                 "date_source": date_source,
+                **(await self._doc_extras(doc)),
             })
 
         return results
