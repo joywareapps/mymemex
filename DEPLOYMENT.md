@@ -141,7 +141,8 @@ What it creates:
 - Named Docker volume `mymemex-demo-data` (never touches `./data` or `.env`)
 - `DEMO_MODE=true` — write operations are blocked in the UI
 - LLM disabled (`MYMEMEX_LLM__PROVIDER=none`)
-- ~50 seeded demo documents (invoices, contracts, receipts)
+- 52 seeded German household documents (`scripts/seed_demo_data.py`): tax assessments, insurance, health insurer, bills, Kfz papers, bank statements, rental and work documents, 2019–2026, from fictional senders. The seed stores each document's kind, amounts and sender itself, so the demo needs no LLM.
+- The demo deploys the `demo-version` branch; fast-forward it to `main` to ship a new release to the demo.
 
 ### Option 4: Production Server
 

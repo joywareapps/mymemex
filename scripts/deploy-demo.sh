@@ -26,7 +26,9 @@ docker stop mymemex 2>/dev/null || true
 docker rm mymemex 2>/dev/null || true
 
 echo "🛠️ Building demo image..."
-docker build -t mymemex:demo .
+# --pull: a fresh python base brings SQLite 3.45+, which has the trigram
+# tokenizer that lets "versicherung" find "Hausratversicherung".
+docker build --pull -t mymemex:demo .
 
 echo "🌱 Seeding demo documents into isolated volume (${DEMO_VOLUME})..."
 # NOTE: Uses a named Docker volume only — never mounts ./data or real paths

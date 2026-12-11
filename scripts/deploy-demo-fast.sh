@@ -21,7 +21,9 @@ git reset --hard origin/demo-version
 chmod +x scripts/*.sh || true
 
 echo "🛠️ Rebuilding Docker image..."
-docker build -t mymemex:demo .
+# --pull: a fresh python base brings SQLite 3.45+, which has the trigram
+# tokenizer that lets "versicherung" find "Hausratversicherung".
+docker build --pull -t mymemex:demo .
 
 echo "🛑 Replacing existing containers..."
 docker stop mymemex-demo 2>/dev/null || true
